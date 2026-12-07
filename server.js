@@ -18,7 +18,7 @@ const hash=p=>{const salt=crypto.randomBytes(16).toString('hex');return salt+':'
 const check=(p,h)=>{try{const [s,v]=h.split(':');return crypto.timingSafeEqual(crypto.scryptSync(String(p),s,64),Buffer.from(v,'hex'))}catch{return false}};
 function seed(){return {settings:{businessName:'My Business',whatsappNumber:'',defaultMessage:'Assalam-o-Alaikum {{name}}!',autoReplyEnabled:false,autoReplyText:'Shukriya, hum 5 minute mein reply karenge',referralCode:'SLIM'+crypto.randomBytes(3).toString('hex').toUpperCase(),referralCount:0},users:[{id:'owner',name:'Admin',username:'admin',passwordHash:hash(process.env.ADMIN_PASSWORD||'1234'),role:'admin',active:true}],subscription:{plan:'FREE',trialStartedAt:new Date().toISOString(),status:'trial'},templates:seedTemplates,messages:[],contacts:[],payments:[]}}
 function write(d){fs.writeFileSync(FILE,JSON.stringify(d,null,2))}
-let db;try{db=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch{db=seed();write(db)}
+let db;try{db=JSON.parse(fs.readFileSync(FILE,'utf8'));if(db.seedOnStart){db=seed();write(db)}}catch{db=seed();write(db)}
 const save=()=>write(db),secret=process.env.SESSION_SECRET||'change-this-session-secret-before-production';
 const sign=p=>{const v=Buffer.from(JSON.stringify(p)).toString('base64url');return v+'.'+crypto.createHmac('sha256',secret).update(v).digest('base64url')};
 function verify(t){try{const [v,s]=String(t||'').split('.'),a=crypto.createHmac('sha256',secret).update(v).digest(),b=Buffer.from(s,'base64url');if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;const p=JSON.parse(Buffer.from(v,'base64url'));return p.exp>Date.now()?p:null}catch{return null}}
