@@ -26,8 +26,8 @@ Vercel Functions have an ephemeral writable filesystem. This app currently write
 - Media files must be attached manually inside WhatsApp after it opens.
 - CSV import creates a sequential contact queue. It does not run unattended bulk sending.
 - Marketing messages require an explicit opt-in confirmation and a consented contact record.
-- \`wa.me\` does not provide delivery/read receipts. Analytics only records messages the user manually confirms as sent.
-- Auto-reply is currently a Business-plan setting only. Actual incoming-message auto-replies require a WhatsApp Business API provider and a verified webhook; this build does not claim to provide that connection.
+- \`wa.me\` does not provide delivery/read receipts. Analytics records WhatsApp chat opens after the user confirms the action; it cannot verify that the recipient received or read the message.
+- Auto-reply is currently a Business-plan setting only. Actual incoming-message auto-replies require a WhatsApp Business API provider and a verified webhook; this build blocks enabling auto-reply until that integration exists.
 
 ## Plans
 - Free trial: 3 days, 50 confirmed messages/day
