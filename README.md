@@ -48,3 +48,29 @@ Payments submitted in the app remain pending until an admin approves them. The t
 ## SaaS security milestone status
 
 This milestone adds hosted session-secret enforcement, shorter secure sessions, basic login throttling, and an authenticated password-change flow. It does **not** yet provide tenant isolation or normalized relational business tables. The current shared JSONB application-state model remains unsuitable for multi-tenant production use until the next database-architecture milestone is completed and tested.
+
+
+## Tenant database foundation milestone
+
+The additive tenant-aware PostgreSQL schema is in `migrations/001_tenant_schema.sql`.
+It introduces organizations, global users, organization memberships, tenant-scoped settings,
+subscriptions, contacts, templates, messages and payment submissions. Tenant-owned records
+carry an `organization_id` and indexes begin with that key.
+
+### Controlled legacy copy
+
+After reviewing the migration and taking a database backup, run:
+
+```bash
+npm run db:migrate:legacy
+```
+
+The migration copies the existing `app_state` JSONB snapshot into one
+`legacy-default` organization inside a transaction. It is idempotent, locks the
+legacy row while copying, records its version, and deliberately retains the original
+`app_state` row unchanged. It does not switch application API routes to the new
+tables. That application cutover, tenant-scoped authorization, row-level security,
+and two-tenant isolation tests are separate required work before production use.
+
+**Do not run this migration against production until a verified backup and a reviewed
+cutover plan exist.**
