@@ -35,6 +35,8 @@ const FILES = {
 };
 fs.mkdirSync(path.join(DATA, 'backups'), { recursive: true });
 
+const read = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fb; } };
+const write = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2));
 // Seed writable Vercel scratch storage from committed defaults. /tmp is temporary;
 // it prevents EROFS crashes but is NOT durable customer storage across instances.
 if (process.env.VERCEL) {
@@ -45,8 +47,6 @@ if (process.env.VERCEL) {
   }
 }
 
-const read = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fb; } };
-const write = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2));
 for (const [k, fb] of Object.entries({ consented: [], messages: [], schedules: [], counters: { resetAt: null } })) {
   if (!fs.existsSync(FILES[k])) write(FILES[k], fb);
 }
