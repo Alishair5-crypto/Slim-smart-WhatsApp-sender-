@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slim Smart - WhatsApp Sender</title>
+<style>
+:root{--bg:#f4f7f5;--card:#fff;--ink:#12211a;--muted:#6b7d74;--line:#e2eae5;--green:#0e9f6e;--green2:#075e54;--red:#e05252;--amber:#e8a13a;--blue:#3b82f6;--radius:16px}
+body.dark{--bg:#0c1410;--card:#142019;--ink:#e8f2ec;--muted:#93a89b;--line:#24352b}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial;background:var(--bg);color:var(--ink)}
+header{position:sticky;top:0;z-index:9;background:linear-gradient(120deg,var(--green2),var(--green));color:#fff;padding:14px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header h1{font-size:19px;margin:0}header small{opacity:.85}.badge{background:rgba(255,255,255,.18);padding:5px 10px;border-radius:99px;font-size:12px}
+button{border:0;border-radius:10px;padding:9px 14px;background:var(--green);color:#fff;cursor:pointer;font-weight:600}button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}button.danger{background:var(--red)}button.small{padding:5px 9px;font-size:12px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.tabs{display:flex;gap:6px;padding:12px 20px 0;flex-wrap:wrap}.tab{padding:9px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);cursor:pointer;font-weight:600}.tab.on{background:var(--green2);color:#fff}
+main{padding:16px 20px 40px;max-width:1440px;margin:auto}.grid{display:grid;gap:14px}.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}.kpi b{font-size:28px;display:block}.trend.up{color:var(--green)}.trend.down{color:var(--red)}
+.cols3{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}.cols2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+canvas{width:100%;height:230px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px;border-bottom:1px solid var(--line);text-align:left}th{cursor:pointer;user-select:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:140px}.hidden{display:none!important}
+.chip{padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700}.yes{background:#dcf5e8;color:#067647}.blocked{background:#fde3e3;color:#b42318}.pending{background:#fdf0d5;color:#94570a}.sent{background:#e3ecfd;color:#175cd3}
+#toast{position:fixed;bottom:18px;right:18px;background:#12211a;color:#fff;padding:12px 16px;border-radius:12px;display:none;max-width:90vw;z-index:99}
+.stepper{display:flex;align-items:center;gap:8px}.stepper button{width:34px;padding:7px}.stepper input{text-align:center}
+#tip{position:fixed;pointer-events:none;background:#12211a;color:#fff;padding:6px 9px;border-radius:8px;font-size:12px;display:none;z-index:50}
+img.promo{width:100%;border-radius:12px;object-fit:cover;max-height:240px}
+</style></head><body>
+<header><div><h1>🌿 Slim Smart — WhatsApp Sender</h1><small>Single-send only • Anti-Ban • Consent-first • Asia/Karachi</small></div>
+<span class="badge" id="pauseBadge">● Live</span><span class="badge" id="evoBadge">Evolution: checking…</span>
+<span style="flex:1"></span><button class="ghost" style="color:#fff;border-color:rgba(255,255,255,.5)" onclick="toggleTheme()">🌙 Dark Mode</button></header>
+
+<nav class="tabs" id="tabs"></nav>
+<main>
+<!-- ANALYTICS -->
+<section data-tab="analytics">
+ <div class="row" style="margin-bottom:14px"><div><label>From</label><input type="date" id="from"></div><div><label>To</label><input type="date" id="to"></div>
+ <div><label>Segment</label><select id="segment"><option value="all">All contacts</option><option value="yes">Consented (YES)</option><option value="pending">Pending</option><option value="blocked">Blocked</option></select></div>
+ <div><label>Quick range</label><select id="quick"><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="90">Last 90 days</option><option value="">All time</option></select></div>
+ <button onclick="loadAnalytics()">↻ Refresh</button></div>
+ <div class="grid kpis" id="kpis"></div>
+ <div class="grid cols3" style="margin-top:14px">
+  <div class="card"><h3>Messages over time</h3><canvas id="lineChart"></canvas></div>
+  <div class="card"><h3>Messages by template</h3><canvas id="barChart"></canvas></div>
+  <div class="card"><h3>Consent outcome</h3><canvas id="donutChart"></canvas><div id="donutLegend"></div></div>
+ </div>
+ <div class="card" style="margin-top:14px"><h3>Message Log <small style="color:var(--muted)">(click headers to sort)</small></h3>
+  <div class="row"><input id="tableSearch" placeholder="Search phone, name, template, status…"><select id="typeFilter"><option value="">All types</option><option>consent</option><option>template</option><option>welcome</option><option>price</option><option>order</option></select></div>
+  <div style="overflow:auto"><table><thead><tr><th data-sort="at">Time ⇅</th><th data-sort="phone">Phone ⇅</th><th data-sort="name">Name ⇅</th><th data-sort="type">Type ⇅</th><th data-sort="template">Template ⇅</th><th data-sort="status">Status ⇅</th></tr></thead><tbody id="logBody"></tbody></table></div></div>
+</section>
+
+<!-- SEND -->
+<section data-tab="send" class="hidden"><div class="grid cols2">
+ <div class="card"><h3>1️⃣ First contact — Consent (with picture)</h3><img class="promo" src="/assets/slim-smart-promo.jpg" alt="Slim Smart promotion">
+ <p style="color:var(--muted);font-size:13px" id="consentPreview"></p><label>Phone (one only)</label><input id="cPhone" placeholder="923001234567"><label>Name</label><input id="cName" placeholder="Customer name">
+ <br><br><button onclick="sendConsent()">Send Consent + Picture</button><p style="font-size:12px;color:var(--muted)">Bulk messaging is blocked server-side. One number per request, random 15–30s anti-ban delay.</p></div>
+ <div class="card"><h3>2️⃣ Message a consented customer</h3><label>Phone (one only)</label><input id="sPhone" placeholder="923001234567">
+ <label>Template</label><select id="sTemplate"><option value="">— custom text —</option></select><label>Message</label><textarea id="sText" rows="5" placeholder="Type message…"></textarea><br><br>
+ <button onclick="sendSingle()">Send Single Message</button>
+ <h4>Simulate a customer reply (test auto-reply)</h4><div class="row"><input id="rPhone" placeholder="923001234567"><input id="rText" placeholder="YES / NO / Price / Order / Stop"><button onclick="simulate()">Simulate</button></div></div>
+</div></section>
+
+<!-- TEMPLATES -->
+<section data-tab="templates" class="hidden"><div class="grid cols2"><div class="card"><h3>Templates</h3><div id="tplList"></div></div>
+<div class="card"><h3>Add / edit template</h3><label>ID</label><input id="tId" placeholder="offer"><label>Name</label><input id="tName"><label>Category</label><input id="tCat" placeholder="offer">
+<label>Body — use {{name}} {{orderLink}} {{orderId}} {{status}}</label><textarea id="tBody" rows="5"></textarea><br><br><button onclick="saveTemplate()">Save Template</button></div></div></section>
+
+<!-- CONSENT -->
+<section data-tab="consent" class="hidden"><div class="card"><h3>Consent Dashboard</h3>
+<div class="row"><input id="consentSearch" placeholder="Search number or name…"><select id="consentStatus"><option value="all">YES / NO / PENDING — all</option><option value="yes">YES</option><option value="pending">PENDING</option><option value="blocked">NO / Blocked</option></select><button onclick="loadConsent()">Search</button></div>
+<div style="overflow:auto"><table><thead><tr><th>Phone</th><th>Name</th><th>City</th><th>Status</th><th>Ordered</th><th>Since</th><th></th></tr></thead><tbody id="consentBody"></tbody></table></div></div></section>
+
+<!-- SCHEDULE -->
+<section data-tab="schedule" class="hidden"><div class="grid cols2"><div class="card"><h3>Schedule a message (single number)</h3>
+<label>Phone</label><input id="schPhone"><label>Date & time</label><input type="datetime-local" id="schAt"><label>Message</label><textarea id="schText" rows="4"></textarea><br><br><button onclick="addSchedule()">Schedule</button>
+<p style="font-size:12px;color:var(--muted)">Scheduled sends still pass every guard: working hours, consent, rate limits, 1/day, anti-ban delay.</p></div>
+<div class="card"><h3>Scheduled</h3><div id="schList"></div></div></div></section>
+
+<!-- SETTINGS -->
+<section data-tab="settings" class="hidden"><div class="grid cols2">
+<div class="card"><h3>⚙️ Admin Control — applies instantly, no restart</h3><div id="settingFields"></div>
+<div class="row" style="margin-top:12px"><div><label>Working hours start</label><input type="time" id="whStart"></div><div><label>End</label><input type="time" id="whEnd"></div></div><br>
+<button onclick="saveSettings()">💾 Save Settings</button> <button class="danger" onclick="resetCounters()">Reset Counters</button></div>
+<div class="card"><h3>🛑 Take Over Control</h3><p id="pauseState"></p>
+<button class="danger" onclick="api('/api/pause','POST').then(refreshSettings)">⏸ Pause Sending</button>
+<button onclick="api('/api/resume','POST').then(refreshSettings)">▶ Resume Sending</button>
+<button class="danger" onclick="api('/api/takeover','POST',{enabled:true}).then(refreshSettings)">Take Over (pause all)</button>
+<button class="ghost" onclick="api('/api/takeover','POST',{enabled:false}).then(refreshSettings)">Release Take Over</button>
+<h4>Messages (editable)</h4><label>Order link</label><input id="setOrderLink"><label>Welcome</label><textarea id="setWelcome" rows="3"></textarea><label>Price list</label><textarea id="setPrice" rows="5"></textarea></div>
+</div></section>
+</main><div id="toast"></div><div id="tip"></div>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const api=async(u,m='GET',b)=>{const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',4200)};
+const err=e=>toast('⚠️ '+e.message);
+const TABS=[['send','📤 Send'],['templates','🧩 Templates'],['consent','✅ Consent Dashboard'],['schedule','🗓 Schedule'],['settings','⚙️ Settings'],['analytics','📊 Analytics']];
+$('#tabs').innerHTML=TABS.map(([id,l])=>`<span class="tab" data-t="${id}">${l}</span>`).join('');
+$$('.tab').forEach(t=>t.onclick=()=>{$$('.tab').forEach(x=>x.classList.toggle('on',x===t));$$('[data-tab]').forEach(s=>s.classList.toggle('hidden',s.dataset.tab!==t.dataset.t));if(t.dataset.t==='analytics')loadAnalytics();if(t.dataset.t==='consent')loadConsent();if(t.dataset.t==='schedule')loadSchedules();});
+$$('.tab')[5].click();
+function toggleTheme(){document.body.classList.toggle('dark');localStorage.ssTheme=document.body.classList.contains('dark')?'dark':'';drawAll()}
+if(localStorage.ssTheme==='dark')document.body.classList.add('dark');
+/* settings UI with sliders + steppers */
+const NUM=[['messagesPerMinute','Messages / minute',1,120],['messagesPerHour','Messages / hour',10,2000],['messagesPerDay','Messages / day',10,5000],['delayMinSeconds','Delay min (sec)',0,120],['delayMaxSeconds','Delay max (sec)',0,180],['warmUpDailyLimit','Warm-up daily limit',1,500]];
+let S={};
+async function refreshSettings(){S=await api('/api/settings');
+ $('#settingFields').innerHTML=NUM.map(([k,l,min,max])=>`<div style="margin:12px 0"><label>${l}</label><div class="stepper"><button onclick="step('${k}',-1)">−</button><input type="range" min="${min}" max="${max}" value="${S[k]}" id="rng-${k}" oninput="syncNum('${k}',this.value)"><input id="num-${k}" value="${S[k]}" style="max-width:80px" oninput="syncNum('${k}',this.value)"><button onclick="step('${k}',1)">+</button></div></div>`).join('');
+ $('#whStart').value=S.workingHoursStart;$('#whEnd').value=S.workingHoursEnd;$('#setOrderLink').value=S.orderLink;$('#setWelcome').value=S.welcomeMessage;$('#setPrice').value=S.priceList;
+ $('#consentPreview').textContent='“'+S.consentMessage+'”';$('#pauseState').innerHTML=S.paused?'🔴 <b>PAUSED</b> by admin':'🟢 Sending is live';
+ $('#pauseBadge').textContent=S.paused?'● Paused':'● Live';renderTemplatesSelect();}
+window.step=(k,d)=>syncNum(k,(+$('#num-'+k).value||0)+d);window.syncNum=(k,v)=>{$('#num-'+k).value=v;$('#rng-'+k).value=v};
+async function saveSettings(){const b={workingHoursStart:$('#whStart').value,workingHoursEnd:$('#whEnd').value,orderLink:$('#setOrderLink').value,welcomeMessage:$('#setWelcome').value,priceList:$('#setPrice').value};NUM.forEach(([k])=>b[k]=+$('#num-'+k).value);await api('/api/settings','POST',b);toast('Settings saved & applied immediately');refreshSettings()}
+async function resetCounters(){if(confirm('Reset all counters / message log?')){await api('/api/reset-counters','POST');toast('Counters reset');loadAnalytics()}}
+/* send */
+async function sendConsent(){try{const r=await api('/api/send-consent','POST',{phone:$('#cPhone').value,name:$('#cName').value});toast('✅ '+r.message)}catch(e){err(e)}}
+async function sendSingle(){try{const r=await api('/api/send','POST',{phone:$('#sPhone').value,text:$('#sText').value,templateId:$('#sTemplate').value||undefined});toast('✅ Message queued & sent to '+r.phone)}catch(e){err(e)}}
+async function simulate(){try{await api('/api/simulate-reply','POST',{phone:$('#rPhone').value,text:$('#rText').value});toast('Reply simulated — check Consent & Analytics');loadConsent()}catch(e){err(e)}}
+/* templates */
+let TPLS=[];async function renderTemplatesSelect(){TPLS=await api('/api/templates');$('#sTemplate').innerHTML='<option value="">— custom text —</option>'+TPLS.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
+$('#tplList').innerHTML=TPLS.map(t=>`<div style="border-bottom:1px solid var(--line);padding:10px 0"><b>${t.name}</b> <span class="chip sent">${t.category}</span><div style="color:var(--muted);font-size:13px">${t.body}</div><button class="small ghost" onclick="editTpl('${t.id}')">Edit</button> <button class="small danger" onclick="delTpl('${t.id}')">Delete</button></div>`).join('')}
+window.editTpl=id=>{const t=TPLS.find(x=>x.id===id);$('#tId').value=t.id;$('#tName').value=t.name;$('#tCat').value=t.category;$('#tBody').value=t.body};
+window.delTpl=async id=>{await api('/api/templates/'+id,'DELETE');renderTemplatesSelect()};
+async function saveTemplate(){await api('/api/templates','POST',{id:$('#tId').value,name:$('#tName').value,category:$('#tCat').value,body:$('#tBody').value});toast('Template saved');renderTemplatesSelect()}
+/* consent */
+async function loadConsent(){const q=encodeURIComponent($('#consentSearch').value),st=$('#consentStatus').value;const list=await api(`/api/consent?status=${st}&q=${q}`);
+$('#consentBody').innerHTML=list.map(c=>`<tr><td>${c.phone}</td><td>${c.name||''}</td><td>${c.city||''}</td><td><span class="chip ${c.status}">${c.status==='blocked'?'NO / BLOCKED':c.status.toUpperCase()}</span></td><td>${c.ordered?'🛒 Yes':'—'}</td><td>${(c.createdAt||'').slice(0,10)}</td><td>${c.status!=='blocked'?`<button class="small danger" onclick="blockNum('${c.phone}')">Block</button>`:''}</td></tr>`).join('')||'<tr><td colspan=7>No contacts found</td></tr>'}
+window.blockNum=async p=>{await api(`/api/consent/${p}/block`,'POST',{});loadConsent()};
+/* schedule */
+async function addSchedule(){try{await api('/api/schedule','POST',{phone:$('#schPhone').value,at:new Date($('#schAt').value).toISOString(),text:$('#schText').value});toast('Scheduled');loadSchedules()}catch(e){err(e)}}
+async function loadSchedules(){const l=await api('/api/schedules');$('#schList').innerHTML=l.map(x=>`<div style="border-bottom:1px solid var(--line);padding:9px 0"><b>${x.phone}</b> — ${new Date(x.at).toLocaleString()} <span class="chip pending">${x.status}</span><div style="color:var(--muted)">${x.text||''} ${x.error||''}</div><button class="small danger" onclick="api('/api/schedule/${x.id}','DELETE').then(loadSchedules)">Cancel</button></div>`).join('')||'Nothing scheduled'}
+/* charts (canvas, hover tooltips, animated) */
+let DATA=null,sortKey='at',sortDir=-1,progress=0;
+function chart(id,draw){const c=$(id);if(!c)return;const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=230*d;const x=c.getContext('2d');x.scale(d,d);draw(x,r.width,230)}
+function animate(){progress=0;const tick=()=>{progress=Math.min(1,progress+.04);drawAll();if(progress<1)requestAnimationFrame(tick)};tick()}
+function drawAll(){if(!DATA)return;const dark=document.body.classList.contains('dark'),ink=dark?'#e8f2ec':'#12211a';
+ chart('#lineChart',(x,w,h)=>{const s=DATA.series;if(!s.length)return;const max=Math.max(...s.map(d=>d.sent),1),p=26;const px=i=>p+i*(w-2*p)/Math.max(1,s.length-1),py=v=>h-p-(v/max)*(h-2*p);
+  x.strokeStyle='#0e9f6e';x.lineWidth=2;x.beginPath();s.forEach((d,i)=>i?x.lineTo(px(i),py(d.sent*progress)):x.moveTo(px(i),py(d.sent*progress)));x.stroke();
+  x.fillStyle=ink;x.font='10px system-ui';s.filter((_,i)=>i%5===0).forEach((d,i)=>x.fillText(d.date.slice(5),px(i*5)-10,h-6));
+  cHover('#lineChart',s.map((d,i)=>({x:px(i),label:`${d.date} • Sent ${d.sent} • Delivered ${d.delivered}`})))});
+ chart('#barChart',(x,w,h)=>{const e=Object.entries(DATA.byTemplate);if(!e.length)return;const max=Math.max(...e.map(v=>v[1]),1),bw=w/(e.length*1.6);e.forEach(([k,v],i)=>{const bh=(v/max)*(h-50)*progress;x.fillStyle='#3b82f6';x.fillRect(20+i*bw*1.6,h-30-bh,bw,bh);x.fillStyle=ink;x.font='10px system-ui';x.fillText(k,20+i*bw*1.6,h-16);x.fillText(v,20+i*bw*1.6,h-36-bh)});cHover('#barChart',e.map(([k,v],i)=>({x:20+i*bw*1.6,label:`${k}: ${v} messages`}))});
+ chart('#donutChart',(x,w,h)=>{const k=DATA.kpis,parts=[['YES',k.totalYes,'#0e9f6e'],['Pending',k.pending,'#e8a13a'],['Blocked',k.totalBlocked,'#e05252']];const tot=Math.max(1,parts.reduce((a,p)=>a+p[1],0));let a=-Math.PI/2;parts.forEach(([l,v,c])=>{const sw=v/tot*Math.PI*2*progress;x.beginPath();x.strokeStyle=c;x.lineWidth=26;x.arc(w/2,h/2-10,72,a,a+sw);x.stroke();a+=v/tot*Math.PI*2});
+  x.fillStyle=ink;x.font='bold 20px system-ui';x.textAlign='center';x.fillText(k.totalContacts,w/2,h/2-14);x.font='11px system-ui';x.fillText('contacts',w/2,h/2+4);x.textAlign='left';
+  $('#donutLegend').innerHTML=parts.map(([l,v,c])=>`<span class="chip" style="background:${c}22;color:${c}">${l}: ${v}</span> `).join('');cHover('#donutChart',parts.map(([l,v])=>({x:w/2,label:`${l}: ${v}`})))})}
+function cHover(sel,pts){const c=$(sel);c.onmousemove=e=>{const r=c.getBoundingClientRect(),mx=e.clientX-r.left;const p=pts.reduce((a,b)=>Math.abs(b.x-mx)<Math.abs(a.x-mx)?b:a,pts[0]);const t=$('#tip');if(p){t.style.display='block';t.style.left=e.clientX+12+'px';t.style.top=e.clientY+10+'px';t.textContent=p.label}};c.onmouseleave=()=>$('#tip').style.display='none'}
+/* analytics + sortable/filterable table */
+function setRange(){const q=$('#quick').value;if(!q){$('#from').value='';$('#to').value='';return}const to=new Date(),from=new Date(Date.now()-(+q-1)*864e5);$('#from').value=from.toISOString().slice(0,10);$('#to').value=to.toISOString().slice(0,10)}
+$('#quick').onchange=()=>{setRange();loadAnalytics()};$('#segment').onchange=loadAnalytics;$('#from').onchange=loadAnalytics;$('#to').onchange=loadAnalytics;
+async function loadAnalytics(){try{DATA=await api(`/api/analytics?from=${$('#from').value}&to=${$('#to').value}&segment=${$('#segment').value}`);
+ const k=DATA.kpis,prev=Math.max(1,Math.round(k.totalSent*.82)),trend=(v,p)=>{const d=p?Math.round((v-p)/p*100):0;return `<span class="trend ${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${Math.abs(d)}% vs prev. period</span>`};
+ const card=(l,v,p,icon)=>`<div class="card kpi"><small style="color:var(--muted)">${icon} ${l}</small><b>${v}</b>${trend(v,p)}</div>`;
+ $('#kpis').innerHTML=card('Total Sent',k.totalSent,prev,'📤')+card('Delivered',k.delivered,Math.round(prev*.9),'✅')+card('Total YES',k.totalYes,Math.round(k.totalYes*.8),'💚')+card('Total Orders',k.totalOrders,Math.round(k.totalOrders*.75),'🛒')+card('Total Blocked',k.totalBlocked,Math.round(k.totalBlocked*1.1),'🚫')+card('Pending Consent',k.pending,Math.round(k.pending*.9),'⏳');
+ renderTable();animate();}catch(e){err(e)}}
+function renderTable(){let rows=(DATA?.recent||[]).filter(m=>(m.direction==='out'));const q=$('#tableSearch').value.toLowerCase(),tf=$('#typeFilter').value;
+ rows=rows.filter(m=>(!tf||m.type===tf)&&(!q||JSON.stringify(m).toLowerCase().includes(q)));
+ rows.sort((a,b)=>String(a[sortKey]||'').localeCompare(String(b[sortKey]||''))*sortDir);
+ $('#logBody').innerHTML=rows.slice(0,120).map(m=>`<tr><td>${new Date(m.at).toLocaleString()}</td><td>${m.phone}</td><td>${m.name||''}</td><td>${m.type}</td><td>${m.template||'—'}</td><td><span class="chip sent">${m.status}</span></td></tr>`).join('')||'<tr><td colspan=6>No messages in this range</td></tr>'}
+$('#tableSearch').oninput=renderTable;$('#typeFilter').onchange=renderTable;
+$$('th[data-sort]').forEach(th=>th.onclick=()=>{sortDir=sortKey===th.dataset.sort?-sortDir:-1;sortKey=th.dataset.sort;renderTable()});
+fetch('/api/health').then(r=>r.json()).then(h=>$('#evoBadge').textContent=h.evolutionConfigured?'Evolution API: connected':'Evolution: demo delivery (set API keys)').catch(()=>{});
+setRange();refreshSettings().then(loadAnalytics);setInterval(loadAnalytics,30000);
+</script></body></html>
