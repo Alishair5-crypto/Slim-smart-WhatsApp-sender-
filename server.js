@@ -1,7 +1,9 @@
 'use strict';
 const express=require('express'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const {Pool}=require('pg');
 const app=express();app.disable('x-powered-by');app.use(express.json({limit:'4mb'}));app.use(express.static(path.join(__dirname,'public')));
 const hosted=!!process.env.VERCEL,FILE=hosted?'/tmp/slim-smart-data.json':path.join(__dirname,'data.json');
+const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:3,idleTimeoutMillis:10000,connectionTimeoutMillis:5000}):null;
 const seedTemplates=[
 ['promo','Promo','Promo','Assalam-o-Alaikum {{name}}! Hamari latest promotion: {{offer}}'],
 ['reminder','Reminder','Reminder','Hi {{name}}, friendly reminder: {{offer}}'],
@@ -19,13 +21,18 @@ const check=(p,h)=>{try{const [s,v]=h.split(':');return crypto.timingSafeEqual(c
 function seed(){return {settings:{businessName:'My Business',whatsappNumber:'',defaultMessage:'Assalam-o-Alaikum {{name}}!',autoReplyEnabled:false,autoReplyText:'Shukriya, hum 5 minute mein reply karenge',referralCode:'SLIM'+crypto.randomBytes(3).toString('hex').toUpperCase(),referralCount:0},users:[{id:'owner',name:'Admin',username:'admin',passwordHash:hash(process.env.ADMIN_PASSWORD||'1234'),role:'admin',active:true}],subscription:{plan:'FREE',trialStartedAt:new Date().toISOString(),status:'trial'},templates:seedTemplates,messages:[],contacts:[],payments:[]}}
 function write(d){fs.writeFileSync(FILE,JSON.stringify(d,null,2))}
 let db;try{db=JSON.parse(fs.readFileSync(FILE,'utf8'));if(db.seedOnStart){db=seed();write(db)}}catch{db=seed();write(db)}
-const save=()=>write(db),secret=process.env.SESSION_SECRET||'change-this-session-secret-before-production';
+let persistQueue=Promise.resolve();
+const persist=()=>{if(!pool)return Promise.resolve();const snapshot=JSON.stringify(db);persistQueue=persistQueue.then(()=>pool.query("INSERT INTO app_state (id,payload,revision,updated_at) VALUES (1,$1::jsonb,1,NOW()) ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload, revision=app_state.revision+1, updated_at=NOW()",[snapshot])).catch(e=>{console.error('Postgres persistence failed:',e.message);});return persistQueue};
+const save=()=>{write(db);return persist()};
+const ready=(async()=>{if(!pool)return;const result=await pool.query('SELECT payload FROM app_state WHERE id=1');if(result.rows[0]?.payload){db=result.rows[0].payload;write(db)}else await persist()})();
+const secret=process.env.SESSION_SECRET||'change-this-session-secret-before-production';
 const sign=p=>{const v=Buffer.from(JSON.stringify(p)).toString('base64url');return v+'.'+crypto.createHmac('sha256',secret).update(v).digest('base64url')};
 function verify(t){try{const [v,s]=String(t||'').split('.'),a=crypto.createHmac('sha256',secret).update(v).digest(),b=Buffer.from(s,'base64url');if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;const p=JSON.parse(Buffer.from(v,'base64url'));return p.exp>Date.now()?p:null}catch{return null}}
 function setCookie(res,v){res.setHeader('Set-Cookie','ss_session='+v+'; HttpOnly; Path=/; SameSite=Lax; Max-Age='+(v?604800:0)+(hosted?'; Secure':''))}
 const safe=u=>({id:u.id,name:u.name,username:u.username,role:u.role,active:u.active});
 function auth(req,res,next){const c=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('ss_session=')),p=verify(c?.slice(11));if(!p)return res.status(401).json({error:'Please login first'});req.user=db.users.find(u=>u.id===p.uid&&u.active);if(!req.user)return res.status(401).json({error:'Session expired'});next()}
 const admin=(req,res,next)=>req.user.role==='admin'?next():res.status(403).json({error:'Admin permission required'});
+app.use(async(_req,res,next)=>{try{await ready;next()}catch(e){console.error('Database initialization failed:',e.message);res.status(503).json({error:'Database is temporarily unavailable'})}});
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Karachi'});
 function plan(){const d=Math.max(0,3-Math.floor((Date.now()-new Date(db.subscription.trialStartedAt||Date.now()))/86400000)),paidExpired=db.subscription.plan!=='FREE'&&db.subscription.expiresAt&&Date.now()>new Date(db.subscription.expiresAt).getTime(),trialExpired=db.subscription.plan==='FREE'&&d===0;return {plan:paidExpired?'FREE':db.subscription.plan,status:(trialExpired||paidExpired)?'expired':db.subscription.status,daysLeft:d,trialExpired:trialExpired||!!paidExpired}}
 const limit=()=>plan().trialExpired?0:db.subscription.plan==='BUSINESS'?Infinity:db.subscription.plan==='PRO'?800:50;
@@ -33,7 +40,7 @@ const sent=()=>db.messages.filter(x=>x.status==='opened'&&x.date===today()).leng
 function phone(v){let n=String(v||'').replace(/\D/g,'');if(n.startsWith('0'))n='92'+n.slice(1);if(n.startsWith('3')&&n.length===10)n='92'+n;return n}
 const valid=n=>/^923\d{9}$/.test(n),vars=(s,v)=>String(s||'').replace(/\{\{\s*(name|city|offer)\s*\}\}/gi,(_,k)=>v[k.toLowerCase()]||'');
 app.get(['/','/send','/templates','/analytics','/subscription','/settings'],(_q,r)=>r.sendFile(path.join(__dirname,'public','index.html')));
-app.get('/api/health',(_q,r)=>r.json({ok:true,storage:hosted?'temporary /tmp JSON — data is not durable':'local data.json'}));
+app.get('/api/health',async(_q,r)=>{try{await ready;r.json({ok:true,storage:pool?'Neon Postgres durable store':'local data.json (configure DATABASE_URL for hosted persistence)',database:pool?'connected':'not configured'})}catch(e){r.status(503).json({ok:false,storage:'database unavailable'})}});
 app.post('/api/login',(q,r)=>{const u=db.users.find(x=>x.username.toLowerCase()===String(q.body.username||'').toLowerCase()&&x.active);if(!u||!check(q.body.password,u.passwordHash))return r.status(401).json({error:'Incorrect username or password'});setCookie(r,sign({uid:u.id,exp:Date.now()+604800000}));r.json({ok:true,user:safe(u)})});
 app.post('/api/logout',(_q,r)=>{setCookie(r,'');r.json({ok:true})});
 app.get('/api/me',auth,(q,r)=>r.json({user:safe(q.user),plan:plan(),settings:db.settings}));
