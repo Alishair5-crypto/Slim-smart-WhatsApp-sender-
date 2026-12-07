@@ -22,9 +22,9 @@ function seed(){return {settings:{businessName:'My Business',whatsappNumber:'',d
 function write(d){fs.writeFileSync(FILE,JSON.stringify(d,null,2))}
 let db;try{db=JSON.parse(fs.readFileSync(FILE,'utf8'));if(db.seedOnStart){db=seed();write(db)}}catch{db=seed();write(db)}
 let persistQueue=Promise.resolve();
-const persist=()=>{if(!pool)return Promise.resolve();const snapshot=JSON.stringify(db);persistQueue=persistQueue.then(()=>pool.query("INSERT INTO app_state (id,payload,revision,updated_at) VALUES (1,$1::jsonb,1,NOW()) ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload, revision=app_state.revision+1, updated_at=NOW()",[snapshot])).catch(e=>{console.error('Postgres persistence failed:',e.message);});return persistQueue};
+const persist=()=>{if(!pool)return Promise.resolve();const snapshot=JSON.stringify(db);persistQueue=persistQueue.catch(()=>{}).then(()=>pool.query("INSERT INTO app_state (id,payload,revision,updated_at) VALUES (1,$1::jsonb,1,NOW()) ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload, revision=app_state.revision+1, updated_at=NOW()",[snapshot]));persistQueue.catch(e=>console.error('Postgres persistence failed:',e.message));return persistQueue};
 const save=()=>{write(db);return persist()};
-const ready=(async()=>{if(!pool)return;const result=await pool.query('SELECT payload FROM app_state WHERE id=1');if(result.rows[0]?.payload){db=result.rows[0].payload;write(db)}else await persist()})();
+const ready=(async()=>{if(!pool)throw new Error('DATABASE_URL is not configured');try{await pool.query('SELECT 1');const result=await pool.query('SELECT payload FROM app_state WHERE id=1');if(result.rows[0]?.payload){db=result.rows[0].payload;write(db)}else await persist()}catch(e){console.error('Database startup failed:',e.message);throw e}})();
 const secret=process.env.SESSION_SECRET||'change-this-session-secret-before-production';
 const sign=p=>{const v=Buffer.from(JSON.stringify(p)).toString('base64url');return v+'.'+crypto.createHmac('sha256',secret).update(v).digest('base64url')};
 function verify(t){try{const [v,s]=String(t||'').split('.'),a=crypto.createHmac('sha256',secret).update(v).digest(),b=Buffer.from(s,'base64url');if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;const p=JSON.parse(Buffer.from(v,'base64url'));return p.exp>Date.now()?p:null}catch{return null}}
