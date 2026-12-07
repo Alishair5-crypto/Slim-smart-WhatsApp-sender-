@@ -3,7 +3,7 @@ const express=require('express'),fs=require('fs'),path=require('path'),crypto=re
 const {Pool}=require('pg');
 const app=express();app.disable('x-powered-by');app.use(express.json({limit:'4mb'}));app.use(express.static(path.join(__dirname,'public')));
 const hosted=!!process.env.VERCEL,FILE=hosted?'/tmp/slim-smart-data.json':path.join(__dirname,'data.json');
-const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:3,idleTimeoutMillis:10000,connectionTimeoutMillis:5000}):null;
+const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:1,idleTimeoutMillis:10000,connectionTimeoutMillis:15000}):null;
 const seedTemplates=[
 ['promo','Promo','Promo','Assalam-o-Alaikum {{name}}! Hamari latest promotion: {{offer}}'],
 ['reminder','Reminder','Reminder','Hi {{name}}, friendly reminder: {{offer}}'],
