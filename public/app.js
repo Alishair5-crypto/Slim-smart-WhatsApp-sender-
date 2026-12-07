@@ -11,6 +11,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[data-route],a[
 window.addEventListener('popstate',route);
 $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();$('#loginError').textContent='';try{const fd=new FormData(e.target);const x=await api('/api/login','POST',{username:fd.get('username'),password:fd.get('password')});await loadMe();toast('Welcome to Slim Smart')}catch(err){$('#loginError').textContent=err.message}});
 $('#logoutBtn').onclick=async()=>{await api('/api/logout','POST');me=null;showLogin()};
+$('#passwordForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/account/password','POST',{currentPassword:$('#currentPassword').value,newPassword:$('#newPassword').value});e.target.reset();toast('Password updated successfully')}catch(err){toast(err.message)}};
 $('#menuBtn').onclick=()=>$('.sidebar').classList.toggle('open');
 $('#modalClose').onclick=()=>$('#modal').classList.add('hidden');
 function setUser(u){$('#sideUser').innerHTML=u.name+'<small>'+u.role+'</small>';$('#topUser').textContent=(u.name||'A')[0].toUpperCase();$('#welcomeName').textContent=u.name;$('#planChip').textContent=(me?.plan?.plan||'FREE')+' PLAN'}

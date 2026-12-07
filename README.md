@@ -43,3 +43,8 @@ Payments submitted in the app remain pending until an admin approves them. The t
 - Add account recovery and user password management.
 - Confirm local payment receipts manually; do not automatically trust uploaded screenshots.
 - Add rate limiting and audit logging before multi-tenant commercial use.
+
+
+## SaaS security milestone status
+
+This milestone adds hosted session-secret enforcement, shorter secure sessions, basic login throttling, and an authenticated password-change flow. It does **not** yet provide tenant isolation or normalized relational business tables. The current shared JSONB application-state model remains unsuitable for multi-tenant production use until the next database-architecture milestone is completed and tested.
