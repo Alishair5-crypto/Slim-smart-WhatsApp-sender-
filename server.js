@@ -24,7 +24,7 @@ const app = express();
 app.use(express.json({ limit: '256kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-const DATA = path.join(__dirname, 'data');
+const DATA = process.env.VERCEL ? path.join('/tmp', 'slim-smart-data') : path.join(__dirname, 'data');
 const FILES = {
   settings: path.join(DATA, 'settings.json'),
   consented: path.join(DATA, 'consented.json'),
@@ -37,6 +37,16 @@ fs.mkdirSync(path.join(DATA, 'backups'), { recursive: true });
 
 const read = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fb; } };
 const write = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2));
+// Seed writable Vercel scratch storage from committed defaults. /tmp is temporary;
+// it prevents EROFS crashes but is NOT durable customer storage across instances.
+if (process.env.VERCEL) {
+  for (const [key, filename, fallback] of [
+    ['settings', 'settings.json', {}], ['templates', 'templates.json', []],
+  ]) {
+    if (!fs.existsSync(FILES[key])) write(FILES[key], read(path.join(__dirname, 'data', filename), fallback));
+  }
+}
+
 for (const [k, fb] of Object.entries({ consented: [], messages: [], schedules: [], counters: { resetAt: null } })) {
   if (!fs.existsSync(FILES[k])) write(FILES[k], fb);
 }
@@ -76,7 +86,8 @@ function seedHistory() {
   }
   write(FILES.consented, list); write(FILES.messages, log.sort((a, b) => a.at.localeCompare(b.at)));
 }
-seedHistory();
+// Never create synthetic contacts or message history in a hosted environment.
+if (!process.env.VERCEL) seedHistory();
 
 /* ---------- daily backup of consented.json ---------- */
 function backup() {
@@ -84,7 +95,7 @@ function backup() {
   const f = path.join(DATA, 'backups', `consented-${day}.json`);
   if (!fs.existsSync(f)) fs.copyFileSync(FILES.consented, f);
 }
-backup(); setInterval(backup, 3600e3);
+if (!process.env.VERCEL) { backup(); setInterval(backup, 3600e3); }
 
 /* ---------- helpers ---------- */
 const normalizePhone = (p) => String(p || '').replace(/[^\d]/g, '').replace(/^0/, '92');
@@ -273,17 +284,26 @@ app.post('/webhook/evolution', async (req, res) => {
 app.post('/api/simulate-reply', async (req, res) => { await handleReply(normalizePhone(req.body.phone), req.body.text); res.json({ ok: true }); }); // test auto-replies without WhatsApp
 
 /* ---------- scheduler (checks every 30s, still passes every guard) ---------- */
-setInterval(async () => {
-  const list = read(FILES.schedules, []); let changed = false;
-  for (const item of list.filter(x => x.status === 'scheduled' && new Date(x.at) <= new Date())) {
-    try { await guardedSend({ phone: item.phone, text: item.text, type: 'scheduled' }); item.status = 'sent'; }
-    catch (e) { item.status = 'failed'; item.error = e.message; }
-    changed = true;
-  }
-  if (changed) write(FILES.schedules, list);
-}, 30e3);
+if (!process.env.VERCEL) {
+  setInterval(async () => {
+    const list = read(FILES.schedules, []); let changed = false;
+    for (const item of list.filter(x => x.status === 'scheduled' && new Date(x.at) <= new Date())) {
+      try { await guardedSend({ phone: item.phone, text: item.text, type: 'scheduled' }); item.status = 'sent'; }
+      catch (e) { item.status = 'failed'; item.error = e.message; }
+      changed = true;
+    }
+    if (changed) write(FILES.schedules, list);
+  }, 30e3);
+}
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, app: 'Slim Smart WhatsApp Sender', evolutionConfigured: !!(EVOLUTION_URL && EVOLUTION_KEY), instance: INSTANCE, queueLength: queue.length, settings: settings() }));
+
+// Keep serverless errors observable and return JSON rather than an opaque crash page.
+app.use((err, req, res, next) => {
+  console.error('[Slim Smart API]', err);
+  if (res.headersSent) return next(err);
+  res.status(err.status || 500).json({ error: 'Internal server error' });
+});
 
 const PORT = process.env.PORT || 3000;
 if (require.main === module) app.listen(PORT, '0.0.0.0', () => console.log(`Slim Smart WhatsApp Sender → http://0.0.0.0:${PORT}`));
