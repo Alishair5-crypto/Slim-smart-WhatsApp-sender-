@@ -1,0 +1,7 @@
+[
+  { "id": "welcome", "name": "Welcome", "category": "welcome", "body": "Welcome to Slim Smart, {{name}}! 🎉 Discover our best offers here: {{orderLink}}" },
+  { "id": "offer", "name": "Offer", "category": "offer", "body": "Hi {{name}}, special Slim Smart offer for you! Up to 22% OFF packs + free delivery across Pakistan. Order: {{orderLink}}" },
+  { "id": "order-update", "name": "Order Update", "category": "order", "body": "Hi {{name}}, your Slim Smart order {{orderId}} is {{status}}. Track anytime — thank you for choosing Slim Smart!" },
+  { "id": "thank-you", "name": "Thank You", "category": "thankyou", "body": "Thank you, {{name}}! 🙏 Your Slim Smart order is confirmed. We will keep you updated here on WhatsApp." },
+  { "id": "follow-up", "name": "Follow Up", "category": "followup", "body": "Hi {{name}}, how is your Slim Smart journey going? Reply PRICE for latest offers or ORDER to reorder: {{orderLink}}" }
+]

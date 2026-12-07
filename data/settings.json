@@ -1,0 +1,22 @@
+{
+  "paused": false,
+  "takeOver": false,
+  "messagesPerMinute": 10,
+  "messagesPerHour": 200,
+  "messagesPerDay": 1000,
+  "delayMinSeconds": 15,
+  "delayMaxSeconds": 30,
+  "workingHoursStart": "09:00",
+  "workingHoursEnd": "18:00",
+  "timezone": "Asia/Karachi",
+  "warmUpDays": 3,
+  "warmUpDailyLimit": 50,
+  "accountStartDate": "2026-12-01",
+  "consentMessage": "Hello, this is Slim Smart. Do you want to receive offers on WhatsApp? Reply YES or NO",
+  "welcomeMessage": "Welcome to Slim Smart! 🎉 Thank you for joining. Explore our offers and order here: https://slimsmart.example.com/order",
+  "sorryMessage": "Sorry to see you go. You will not receive messages from Slim Smart again. Take care!",
+  "orderLink": "https://slimsmart.example.com/order",
+  "priceList": "Slim Smart Price List:\n• 1 Month Pack — Rs. 2,999\n• 2 Month Pack — Rs. 4,999 (Save 17%)\n• 3 Month Pack — Rs. 6,999 (Save 22%)\nFree delivery across Pakistan. Reply ORDER to buy.",
+  "companyName": "Slim Smart",
+  "productName": "Slim Smart"
+}

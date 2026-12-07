@@ -1,0 +1,7 @@
+node_modules/
+.env
+data/backups/
+data/messages.json
+data/consented.json
+data/schedules.json
+data/counters.json
