@@ -1,310 +1,63 @@
 'use strict';
-/**
- * Slim Smart — WhatsApp Sender (Evolution API)
- * STRICT RULES enforced server-side:
- *  1. NO BULK — exactly ONE number per send request (arrays / lists are rejected).
- *  2. Admin control — limits, delays, working hours live in data/settings.json and
- *     are re-read on every request, so changes apply immediately (no restart).
- *  3. Anti-ban — random delay (default 15–30s) between sends via a serial queue,
- *     max 1 message per number per day, warm-up cap for the first days,
- *     blocked numbers are never contacted again.
- *  4. Rate limits come from settings.json (defaults 10/min, 200/hour, 1000/day).
- *  5. Working hours from settings.json, evaluated in Asia/Karachi.
- *  6. Consent first — the first message to any number is the consent message WITH
- *     the Slim Smart promotion picture. YES → welcome + order link, NO → blocked
- *     forever + sorry message, no reply → never messaged again (no 2nd message
- *     until the customer replies).
- *  7. Smart auto-replies for YES / NO / STOP / PRICE / ORDER via webhook.
- */
-const express = require('express');
-const fs = require('fs');
-const path = require('path');
-
-const app = express();
-app.use(express.json({ limit: '256kb' }));
-app.use(express.static(path.join(__dirname, 'public')));
-
-const DATA = process.env.VERCEL ? path.join('/tmp', 'slim-smart-data') : path.join(__dirname, 'data');
-const FILES = {
-  settings: path.join(DATA, 'settings.json'),
-  consented: path.join(DATA, 'consented.json'),
-  templates: path.join(DATA, 'templates.json'),
-  messages: path.join(DATA, 'messages.json'),
-  schedules: path.join(DATA, 'schedules.json'),
-  counters: path.join(DATA, 'counters.json'),
-};
-fs.mkdirSync(path.join(DATA, 'backups'), { recursive: true });
-
-const read = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fb; } };
-const write = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2));
-// Seed writable Vercel scratch storage from committed defaults. /tmp is temporary;
-// it prevents EROFS crashes but is NOT durable customer storage across instances.
-if (process.env.VERCEL) {
-  for (const [key, filename, fallback] of [
-    ['settings', 'settings.json', {}], ['templates', 'templates.json', []],
-  ]) {
-    if (!fs.existsSync(FILES[key])) write(FILES[key], read(path.join(__dirname, 'data', filename), fallback));
-  }
-}
-
-for (const [k, fb] of Object.entries({ consented: [], messages: [], schedules: [], counters: { resetAt: null } })) {
-  if (!fs.existsSync(FILES[k])) write(FILES[k], fb);
-}
-const settings = () => read(FILES.settings, {});
-const saveSettings = (s) => write(FILES.settings, s);
-const consentList = () => read(FILES.consented, []);
-const saveConsent = (c) => write(FILES.consented, c);
-const messages = () => read(FILES.messages, []);
-const saveMessages = (m) => write(FILES.messages, m);
-
-/* ---------- deterministic, realistic seed history (first run only) ---------- */
-function seedHistory() {
-  if (messages().length) return;
-  let s = 42; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const first = ['Ayesha','Fatima','Zainab','Maryam','Hira','Mahnoor','Iqra','Noor','Sana','Rabia','Hamza','Ali','Usman','Bilal','Hassan','Ahmed','Talha','Umar','Shahzaib','Daniyal'];
-  const last = ['Khan','Malik','Ahmed','Sheikh','Raza','Iqbal','Chaudhry','Tariq','Hussain','Aslam'];
-  const cities = ['Karachi','Lahore','Islamabad','Faisalabad','Rawalpindi','Multan','Peshawar','Gujranwala'];
-  const list = []; const log = []; const now = Date.now();
-  const statusFor = (r) => r < 0.62 ? 'pending' : r < 0.80 ? 'yes' : r < 0.88 ? 'no' : 'pending';
-  for (let i = 0; i < 120; i++) {
-    const phone = '92' + '3' + String(300000000 + Math.floor(rnd() * 49999999)).padStart(9, '0');
-    const created = new Date(now - Math.floor(rnd() * 29 + 1) * 864e5);
-    const st = statusFor(rnd());
-    list.push({ phone, name: first[i % 20] + ' ' + last[Math.floor(rnd() * 10)], city: cities[Math.floor(rnd() * 8)],
-      status: st === 'no' ? 'blocked' : st, source: 'consent', createdAt: created.toISOString(),
-      updatedAt: created.toISOString(), ordered: st === 'yes' && rnd() < 0.42, lastMessageAt: created.toISOString() });
-  }
-  for (let d = 30; d >= 1; d--) {
-    const day = new Date(now - d * 864e5); const n = 28 + Math.floor(rnd() * 55) + (30 - d);
-    for (let i = 0; i < n; i++) {
-      const c = list[Math.floor(rnd() * list.length)];
-      const t = new Date(day); t.setHours(9 + Math.floor(rnd() * 9), Math.floor(rnd() * 60), 0, 0);
-      log.push({ id: 'seed-' + log.length, phone: c.phone, name: c.name, type: rnd() < 0.55 ? 'consent' : 'template',
-        template: ['offer','welcome','order-update','thank-you','follow-up'][Math.floor(rnd() * 5)],
-        status: rnd() < 0.94 ? 'delivered' : 'sent', direction: 'out', at: t.toISOString() });
-    }
-  }
-  write(FILES.consented, list); write(FILES.messages, log.sort((a, b) => a.at.localeCompare(b.at)));
-}
-// Never create synthetic contacts or message history in a hosted environment.
-if (!process.env.VERCEL) seedHistory();
-
-/* ---------- daily backup of consented.json ---------- */
-function backup() {
-  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
-  const f = path.join(DATA, 'backups', `consented-${day}.json`);
-  if (!fs.existsSync(f)) fs.copyFileSync(FILES.consented, f);
-}
-if (!process.env.VERCEL) { backup(); setInterval(backup, 3600e3); }
-
-/* ---------- helpers ---------- */
-const normalizePhone = (p) => String(p || '').replace(/[^\d]/g, '').replace(/^0/, '92');
-const validPhone = (p) => /^92\d{10}$/.test(p);
-const nowInTZ = (tz) => new Date(new Date().toLocaleString('en-US', { timeZone: tz }));
-function inWorkingHours(s) {
-  const n = nowInTZ(s.timezone || 'Asia/Karachi');
-  const cur = n.getHours() * 60 + n.getMinutes();
-  const [a] = [s.workingHoursStart.split(':').map(Number)];
-  const [b] = [s.workingHoursEnd.split(':').map(Number)];
-  return cur >= a[0] * 60 + a[1] && cur <= b[0] * 60 + b[1];
-}
-function dailyCap(s) {
-  const start = new Date(s.accountStartDate || Date.now());
-  const days = Math.floor((Date.now() - start) / 864e5);
-  return days < (s.warmUpDays ?? 3) ? Math.min(s.messagesPerDay, s.warmUpDailyLimit ?? 50) : s.messagesPerDay;
-}
-function rateCheck(s) {
-  const log = messages(); const t = Date.now();
-  const count = (ms) => log.filter(m => m.direction === 'out' && t - new Date(m.at) < ms).length;
-  if (count(60e3) >= s.messagesPerMinute) return `Per-minute limit reached (${s.messagesPerMinute})`;
-  if (count(3600e3) >= s.messagesPerHour) return `Per-hour limit reached (${s.messagesPerHour})`;
-  if (count(864e5) >= dailyCap(s)) return `Daily limit reached (${dailyCap(s)}${dailyCap(s) < s.messagesPerDay ? ' — warm-up cap' : ''})`;
-  return null;
-}
-const sentTodayTo = (phone) => messages().some(m => m.direction === 'out' && m.phone === phone &&
-  new Date(m.at).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }));
-const findConsent = (phone) => consentList().find(c => c.phone === phone);
-function upsertConsent(phone, patch) {
-  const list = consentList(); let rec = list.find(c => c.phone === phone);
-  if (!rec) { rec = { phone, status: 'pending', ordered: false, createdAt: new Date().toISOString() }; list.push(rec); }
-  Object.assign(rec, patch, { updatedAt: new Date().toISOString() }); saveConsent(list); return rec;
-}
-function logMessage(m) { const log = messages(); log.push({ id: 'm' + Date.now() + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), direction: 'out', status: 'sent', ...m }); saveMessages(log); }
-
-/* ---------- Evolution API (or live-simulated delivery when not configured) ---------- */
-const EVOLUTION_URL = process.env.EVOLUTION_API_URL; const EVOLUTION_KEY = process.env.EVOLUTION_API_KEY;
-const INSTANCE = process.env.EVOLUTION_INSTANCE || 'slim-smart';
-async function evolution(pathname, body) {
-  if (!EVOLUTION_URL || !EVOLUTION_KEY) return { simulated: true }; // real flow, delivery simulated until keys are set
-  const r = await fetch(`${EVOLUTION_URL.replace(/\/$/, '')}/${pathname}/${INSTANCE}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: EVOLUTION_KEY }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(`Evolution API ${r.status}: ${await r.text()}`);
-  return r.json();
-}
-const sendText = (phone, text) => evolution('message/sendText', { number: phone, text });
-const sendMedia = (phone, caption) => evolution('message/sendMedia', {
-  number: phone, mediatype: 'image', mimetype: 'image/jpeg', caption,
-  media: process.env.PROMO_IMAGE_URL || 'https://placehold.co/900x900/png', fileName: 'slim-smart-promo.jpg' });
-
-/* ---------- serial send queue — random anti-ban delay before EVERY send ---------- */
-const queue = []; let sending = false;
-function enqueue(task) { return new Promise((resolve, reject) => { queue.push({ task, resolve, reject }); pump(); }); }
-async function pump() {
-  if (sending || !queue.length) return; sending = true;
-  const { task, resolve, reject } = queue.shift(); const s = settings();
-  const delay = (s.delayMinSeconds + Math.random() * Math.max(0, s.delayMaxSeconds - s.delayMinSeconds)) * 1000;
-  await new Promise(r => setTimeout(r, process.env.NODE_ENV === 'test' ? 0 : delay));
-  try { resolve(await task()); } catch (e) { reject(e); } finally { sending = false; pump(); }
-}
-
-/** Central guarded send — every rule is enforced here, no route bypasses it. */
-async function guardedSend({ phone, text, type = 'text', template = null, media = false, bypassConsent = false }) {
-  const s = settings(); phone = normalizePhone(phone);
-  if (!validPhone(phone)) throw Object.assign(new Error('Invalid Pakistani number. Use format 92XXXXXXXXXX'), { status: 400 });
-  if (s.paused) throw Object.assign(new Error('Sending is PAUSED by admin'), { status: 423 });
-  if (!inWorkingHours(s)) throw Object.assign(new Error(`Outside working hours (${s.workingHoursStart}–${s.workingHoursEnd} ${s.timezone})`), { status: 403 });
-  const rec = findConsent(phone);
-  if (rec?.status === 'blocked') throw Object.assign(new Error('Number is BLOCKED — never contact again'), { status: 403 });
-  if (sentTodayTo(phone)) throw Object.assign(new Error('Already messaged this number today (max 1/day)'), { status: 429 });
-  const limit = rateCheck(s); if (limit) throw Object.assign(new Error(limit), { status: 429 });
-  if (!rec && !bypassConsent) throw Object.assign(new Error('First contact must be a Consent message. Use Send Consent.'), { status: 403 });
-  if (rec && rec.status === 'pending' && !bypassConsent) throw Object.assign(new Error('Consent pending — no second message until customer replies'), { status: 403 });
-  if (rec && rec.status === 'no') throw Object.assign(new Error('Customer said NO — blocked'), { status: 403 });
-  return enqueue(async () => {
-    const r = media ? await sendMedia(phone, text) : await sendText(phone, text);
-    logMessage({ phone, name: rec?.name || '', type, template, status: r.simulated ? 'sent' : 'sent' });
-    return { ok: true, simulated: !!r.simulated, phone };
-  });
-}
-
-/* ---------- API: settings / admin control ---------- */
-app.get('/api/settings', (_req, res) => res.json(settings()));
-app.post('/api/settings', (req, res) => {
-  const s = { ...settings(), ...req.body };
-  for (const k of ['messagesPerMinute','messagesPerHour','messagesPerDay','delayMinSeconds','delayMaxSeconds','warmUpDays','warmUpDailyLimit'])
-    s[k] = Math.max(0, parseInt(s[k], 10) || 0);
-  if (s.delayMaxSeconds < s.delayMinSeconds) s.delayMaxSeconds = s.delayMinSeconds;
-  saveSettings(s); res.json({ ok: true, settings: s, note: 'Applied immediately — no restart needed' });
-});
-app.post('/api/pause', (_req, res) => { const s = settings(); s.paused = true; saveSettings(s); res.json({ ok: true, paused: true }); });
-app.post('/api/resume', (_req, res) => { const s = settings(); s.paused = false; saveSettings(s); res.json({ ok: true, paused: false }); });
-app.post('/api/takeover', (req, res) => { const s = settings(); s.takeOver = !!req.body.enabled; s.paused = s.takeOver; saveSettings(s); res.json({ ok: true, takeOver: s.takeOver, paused: s.paused }); });
-app.post('/api/reset-counters', (_req, res) => { write(FILES.messages, []); write(FILES.counters, { resetAt: new Date().toISOString() }); res.json({ ok: true, resetAt: new Date().toISOString() }); });
-
-/* ---------- API: single send ONLY (bulk is rejected) ---------- */
-function rejectBulk(body) {
-  if (Array.isArray(body.numbers) || Array.isArray(body.phone) || Array.isArray(body.to) ||
-      (typeof (body.phone || body.number || body.to) === 'string' && (body.phone || body.number || body.to).includes(',')))
-    return 'BULK MESSAGING IS NOT ALLOWED — send to ONE number per request';
-  return null;
-}
-app.post('/api/send-consent', async (req, res) => {
-  if (rejectBulk(req.body)) return res.status(400).json({ error: rejectBulk(req.body) });
-  const phone = normalizePhone(req.body.phone || req.body.number);
-  try {
-    if (findConsent(phone)) throw Object.assign(new Error('Consent already requested for this number'), { status: 409 });
-    const s = settings();
-    const r = await guardedSend({ phone, text: s.consentMessage, type: 'consent', media: true, bypassConsent: true });
-    upsertConsent(phone, { name: req.body.name || '', status: 'pending', source: 'consent', lastMessageAt: new Date().toISOString() });
-    res.json({ ...r, message: 'Consent message + Slim Smart promotion picture queued with anti-ban delay' });
-  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
-});
-app.post('/api/send', async (req, res) => {
-  if (rejectBulk(req.body)) return res.status(400).json({ error: rejectBulk(req.body) });
-  const { phone, number, text, message, templateId } = req.body;
-  let body = text || message; let tpl = null;
-  if (templateId) { tpl = read(FILES.templates, []).find(t => t.id === templateId); if (!tpl) return res.status(404).json({ error: 'Template not found' }); body = tpl.body; }
-  if (!body) return res.status(400).json({ error: 'text or templateId is required' });
-  try { res.json(await guardedSend({ phone: phone || number, text: body, type: templateId ? 'template' : 'text', template: templateId })); }
-  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
-});
-
-/* ---------- API: templates, consent, schedule, analytics ---------- */
-app.get('/api/templates', (_req, res) => res.json(read(FILES.templates, [])));
-app.post('/api/templates', (req, res) => {
-  const list = read(FILES.templates, []); const t = { id: req.body.id || 'tpl-' + Date.now(), ...req.body }; 
-  const i = list.findIndex(x => x.id === t.id); i >= 0 ? list[i] = t : list.push(t); write(FILES.templates, list); res.json({ ok: true, template: t });
-});
-app.delete('/api/templates/:id', (req, res) => { write(FILES.templates, read(FILES.templates, []).filter(t => t.id !== req.params.id)); res.json({ ok: true }); });
-app.get('/api/consent', (req, res) => {
-  let list = consentList(); const { status, q } = req.query;
-  if (status && status !== 'all') list = list.filter(c => c.status === status);
-  if (q) list = list.filter(c => (c.phone + (c.name || '')).toLowerCase().includes(String(q).toLowerCase()));
-  res.json(list);
-});
-app.post('/api/consent/:phone/block', (req, res) => { upsertConsent(req.params.phone, { status: 'blocked' }); res.json({ ok: true }); });
-app.get('/api/schedules', (_req, res) => res.json(read(FILES.schedules, [])));
-app.post('/api/schedule', (req, res) => {
-  if (rejectBulk(req.body)) return res.status(400).json({ error: rejectBulk(req.body) });
-  const list = read(FILES.schedules, []); const item = { id: 'sch-' + Date.now(), status: 'scheduled', createdAt: new Date().toISOString(), ...req.body };
-  list.push(item); write(FILES.schedules, list); res.json({ ok: true, schedule: item });
-});
-app.delete('/api/schedule/:id', (req, res) => { write(FILES.schedules, read(FILES.schedules, []).filter(x => x.id !== req.params.id)); res.json({ ok: true }); });
-
-app.get('/api/analytics', (req, res) => {
-  const { from, to, segment = 'all' } = req.query;
-  let log = messages(); let cons = consentList();
-  const inRange = (iso) => (!from || iso >= from) && (!to || iso <= to + 'T23:59:59');
-  log = log.filter(m => inRange(m.at)); cons = cons.filter(c => inRange(c.createdAt));
-  if (segment !== 'all') { cons = cons.filter(c => c.status === segment); const phones = new Set(cons.map(c => c.phone)); log = log.filter(m => phones.has(m.phone)); }
-  const byDay = {}; log.filter(m => m.direction === 'out').forEach(m => { const d = m.at.slice(0, 10); (byDay[d] ||= { date: d, sent: 0, delivered: 0, consent: 0, template: 0 }); byDay[d].sent++; if (m.status === 'delivered') byDay[d].delivered++; byDay[d][m.type === 'consent' ? 'consent' : 'template']++; });
-  const byTemplate = {}; log.forEach(m => { if (m.template) byTemplate[m.template] = (byTemplate[m.template] || 0) + 1; });
-  const hourly = Array.from({ length: 24 }, (_, h) => ({ hour: h, sent: log.filter(m => new Date(m.at).getHours() === h).length }));
-  res.json({
-    kpis: { totalSent: log.filter(m => m.direction === 'out').length, delivered: log.filter(m => m.status === 'delivered').length,
-      totalYes: cons.filter(c => c.status === 'yes').length, totalOrders: cons.filter(c => c.ordered).length,
-      totalBlocked: cons.filter(c => c.status === 'blocked').length, pending: cons.filter(c => c.status === 'pending').length,
-      totalContacts: cons.length, queueLength: queue.length },
-    settings: settings(), series: Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date)),
-    byTemplate, hourly, recent: log.slice(-500).reverse(),
-  });
-});
-
-/* ---------- webhook: smart auto-reply YES / NO / PRICE / ORDER / STOP ---------- */
-async function handleReply(phone, raw) {
-  const text = String(raw || '').trim().toUpperCase(); const s = settings();
-  const auto = async (txt, type) => { try { await guardedSend({ phone, text: txt, type, bypassConsent: true }); } catch (e) { console.warn('auto-reply skipped:', e.message); } };
-  if (text === 'YES') { upsertConsent(phone, { status: 'yes' }); await auto(s.welcomeMessage, 'welcome'); }
-  else if (text === 'NO' || text === 'STOP') { upsertConsent(phone, { status: 'blocked' }); const l = messages(); l.push({ id: 'in' + Date.now(), phone, direction: 'in', text: raw, at: new Date().toISOString(), status: 'received' }); saveMessages(l); await sendText(phone, s.sorryMessage).catch(() => {}); logMessage({ phone, type: 'sorry', status: 'sent' }); }
-  else if (text.includes('PRICE')) await auto(s.priceList, 'price');
-  else if (text.includes('ORDER')) { upsertConsent(phone, { ordered: true }); await auto(`Order here: ${s.orderLink}`, 'order'); }
-}
-app.post('/webhook/evolution', async (req, res) => {
-  res.json({ ok: true }); // ack fast, process async
-  try {
-    const data = req.body?.data || req.body; const msg = data?.message || {};
-    const phone = normalizePhone(String(data?.key?.remoteJid || '').replace('@s.whatsapp.net', ''));
-    const text = msg.conversation || msg.extendedTextMessage?.text || '';
-    if (phone && text && !data?.key?.fromMe) {
-      const l = messages(); l.push({ id: 'in' + Date.now(), phone, direction: 'in', text, at: new Date().toISOString(), status: 'received' }); saveMessages(l);
-      await handleReply(phone, text);
-    }
-  } catch (e) { console.error('webhook', e); }
-});
-app.post('/api/simulate-reply', async (req, res) => { await handleReply(normalizePhone(req.body.phone), req.body.text); res.json({ ok: true }); }); // test auto-replies without WhatsApp
-
-/* ---------- scheduler (checks every 30s, still passes every guard) ---------- */
-if (!process.env.VERCEL) {
-  setInterval(async () => {
-    const list = read(FILES.schedules, []); let changed = false;
-    for (const item of list.filter(x => x.status === 'scheduled' && new Date(x.at) <= new Date())) {
-      try { await guardedSend({ phone: item.phone, text: item.text, type: 'scheduled' }); item.status = 'sent'; }
-      catch (e) { item.status = 'failed'; item.error = e.message; }
-      changed = true;
-    }
-    if (changed) write(FILES.schedules, list);
-  }, 30e3);
-}
-
-app.get('/api/health', (_req, res) => res.json({ ok: true, app: 'Slim Smart WhatsApp Sender', evolutionConfigured: !!(EVOLUTION_URL && EVOLUTION_KEY), instance: INSTANCE, queueLength: queue.length, settings: settings() }));
-
-// Keep serverless errors observable and return JSON rather than an opaque crash page.
-app.use((err, req, res, next) => {
-  console.error('[Slim Smart API]', err);
-  if (res.headersSent) return next(err);
-  res.status(err.status || 500).json({ error: 'Internal server error' });
-});
-
-const PORT = process.env.PORT || 3000;
-if (require.main === module) app.listen(PORT, '0.0.0.0', () => console.log(`Slim Smart WhatsApp Sender → http://0.0.0.0:${PORT}`));
-module.exports = app;
+const express=require('express'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const app=express();app.disable('x-powered-by');app.use(express.json({limit:'4mb'}));app.use(express.static(path.join(__dirname,'public')));
+const hosted=!!process.env.VERCEL,FILE=hosted?'/tmp/slim-smart-data.json':path.join(__dirname,'data.json');
+const seedTemplates=[
+['promo','Promo','Promo','Assalam-o-Alaikum {{name}}! Hamari latest promotion: {{offer}}'],
+['reminder','Reminder','Reminder','Hi {{name}}, friendly reminder: {{offer}}'],
+['offer','Special Offer','Offer','{{name}} ke liye khaas offer: {{offer}}'],
+['eid','Eid Mubarak','Greeting','Eid Mubarak {{name}}! Aap aur family ke liye khushiyan.'],
+['wedding','Wedding Invitation','Greeting','Dear {{name}}, aap ko dawat hai. Details: {{offer}}'],
+['discount','Discount Alert','Offer','Good news {{name}}! Aap ke liye {{offer}} discount available hai.'],
+['new-arrival','New Arrival','Promo','Hello {{name}}, new arrivals aa gayi hain: {{offer}}'],
+['thank-you','Thank You','Greeting','Shukriya {{name}}! Aap ke trust ka bohat shukriya.'],
+['follow-up','Follow-up','Reminder','Assalam-o-Alaikum {{name}}, kya aap ko mazeed information chahiye?'],
+['sale','Sale Announcement','Promo','Sale is live {{name}}! {{offer}}']
+].map(([id,name,category,body])=>({id,name,category,body}));
+const hash=p=>{const salt=crypto.randomBytes(16).toString('hex');return salt+':'+crypto.scryptSync(String(p),salt,64).toString('hex')};
+const check=(p,h)=>{try{const [s,v]=h.split(':');return crypto.timingSafeEqual(crypto.scryptSync(String(p),s,64),Buffer.from(v,'hex'))}catch{return false}};
+function seed(){return {settings:{businessName:'My Business',whatsappNumber:'',defaultMessage:'Assalam-o-Alaikum {{name}}!',autoReplyEnabled:false,autoReplyText:'Shukriya, hum 5 minute mein reply karenge',referralCode:'SLIM'+crypto.randomBytes(3).toString('hex').toUpperCase(),referralCount:0},users:[{id:'owner',name:'Admin',username:'admin',passwordHash:hash(process.env.ADMIN_PASSWORD||'1234'),role:'admin',active:true}],subscription:{plan:'FREE',trialStartedAt:new Date().toISOString(),status:'trial'},templates:seedTemplates,messages:[],contacts:[],payments:[]}}
+function write(d){fs.writeFileSync(FILE,JSON.stringify(d,null,2))}
+let db;try{db=JSON.parse(fs.readFileSync(FILE,'utf8'));if(db.seedOnStart){db=seed();write(db)}}catch{db=seed();write(db)}
+const save=()=>write(db),secret=process.env.SESSION_SECRET||'change-this-session-secret-before-production';
+const sign=p=>{const v=Buffer.from(JSON.stringify(p)).toString('base64url');return v+'.'+crypto.createHmac('sha256',secret).update(v).digest('base64url')};
+function verify(t){try{const [v,s]=String(t||'').split('.'),a=crypto.createHmac('sha256',secret).update(v).digest(),b=Buffer.from(s,'base64url');if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;const p=JSON.parse(Buffer.from(v,'base64url'));return p.exp>Date.now()?p:null}catch{return null}}
+function setCookie(res,v){res.setHeader('Set-Cookie','ss_session='+v+'; HttpOnly; Path=/; SameSite=Lax; Max-Age='+(v?604800:0)+(hosted?'; Secure':''))}
+const safe=u=>({id:u.id,name:u.name,username:u.username,role:u.role,active:u.active});
+function auth(req,res,next){const c=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('ss_session=')),p=verify(c?.slice(11));if(!p)return res.status(401).json({error:'Please login first'});req.user=db.users.find(u=>u.id===p.uid&&u.active);if(!req.user)return res.status(401).json({error:'Session expired'});next()}
+const admin=(req,res,next)=>req.user.role==='admin'?next():res.status(403).json({error:'Admin permission required'});
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Karachi'});
+function plan(){const d=Math.max(0,3-Math.floor((Date.now()-new Date(db.subscription.trialStartedAt||Date.now()))/86400000)),paidExpired=db.subscription.plan!=='FREE'&&db.subscription.expiresAt&&Date.now()>new Date(db.subscription.expiresAt).getTime(),trialExpired=db.subscription.plan==='FREE'&&d===0;return {plan:paidExpired?'FREE':db.subscription.plan,status:(trialExpired||paidExpired)?'expired':db.subscription.status,daysLeft:d,trialExpired:trialExpired||!!paidExpired}}
+const limit=()=>plan().trialExpired?0:db.subscription.plan==='BUSINESS'?Infinity:db.subscription.plan==='PRO'?800:50;
+const sent=()=>db.messages.filter(x=>x.status==='opened'&&x.date===today()).length;
+function phone(v){let n=String(v||'').replace(/\D/g,'');if(n.startsWith('0'))n='92'+n.slice(1);if(n.startsWith('3')&&n.length===10)n='92'+n;return n}
+const valid=n=>/^923\d{9}$/.test(n),vars=(s,v)=>String(s||'').replace(/\{\{\s*(name|city|offer)\s*\}\}/gi,(_,k)=>v[k.toLowerCase()]||'');
+app.get(['/','/send','/templates','/analytics','/subscription','/settings'],(_q,r)=>r.sendFile(path.join(__dirname,'public','index.html')));
+app.get('/api/health',(_q,r)=>r.json({ok:true,storage:hosted?'temporary /tmp JSON — data is not durable':'local data.json'}));
+app.post('/api/login',(q,r)=>{const u=db.users.find(x=>x.username.toLowerCase()===String(q.body.username||'').toLowerCase()&&x.active);if(!u||!check(q.body.password,u.passwordHash))return r.status(401).json({error:'Incorrect username or password'});setCookie(r,sign({uid:u.id,exp:Date.now()+604800000}));r.json({ok:true,user:safe(u)})});
+app.post('/api/logout',(_q,r)=>{setCookie(r,'');r.json({ok:true})});
+app.get('/api/me',auth,(q,r)=>r.json({user:safe(q.user),plan:plan(),settings:db.settings}));
+app.get('/api/dashboard',auth,(_q,r)=>r.json({totalSent:db.messages.filter(x=>x.status==='opened').length,todaySent:sent(),templatesCount:db.templates.length,activePlan:plan().plan,daysLeft:plan().daysLeft,trialExpired:plan().trialExpired,usersCount:db.users.filter(x=>x.active).length,usersLimit:plan().plan==='BUSINESS'?3:1,messageLimit:limit()===Infinity?'Unlimited':limit(),messagesUsed:sent(),recent:db.messages.slice(-5).reverse()}));
+app.get('/api/templates',auth,(_q,r)=>r.json(db.templates));
+app.post('/api/templates',auth,(q,r)=>{const {name,body,category}=q.body;if(!name||!body)return r.status(400).json({error:'Name and message are required'});const id=q.body.id||'tpl-'+crypto.randomUUID(),t={id,name,body,category:category||'Promo'},i=db.templates.findIndex(x=>x.id===id);i<0?db.templates.push(t):db.templates.splice(i,1,t);save();r.json({ok:true,template:t})});
+app.delete('/api/templates/:id',auth,(q,r)=>{db.templates=db.templates.filter(x=>x.id!==q.params.id);save();r.json({ok:true})});
+app.get('/api/settings',auth,(_q,r)=>r.json(db.settings));
+app.post('/api/settings',auth,(q,r)=>{if(q.body.autoReplyEnabled===true)return r.status(400).json({error:'Auto-reply needs an official WhatsApp Business API and inbound webhook. wa.me links cannot receive replies.'});['businessName','whatsappNumber','defaultMessage','autoReplyEnabled','autoReplyText'].forEach(k=>{if(q.body[k]!==undefined)db.settings[k]=q.body[k]});save();r.json({ok:true})});
+app.post('/api/send/prepare',auth,(q,r)=>{if(plan().trialExpired)return r.status(402).json({error:'Trial Expired - Upgrade to Continue'});const n=phone(q.body.phone);if(!valid(n))return r.status(400).json({error:'Enter a valid Pakistani mobile number'});if(sent()>=limit())return r.status(429).json({error:'Daily message limit reached'});const contact=db.contacts.find(x=>x.phone===n);if(q.body.campaign!==true||!contact?.consent)return r.status(403).json({error:'Marketing messages require recorded customer opt-in. Import an opted-in contact first.'});const text=vars(q.body.text||db.settings.defaultMessage,q.body.vars||{});if(!text.trim())return r.status(400).json({error:'Message is required'});const id='m-'+crypto.randomUUID();db.messages.push({id,phone:n,text,status:'prepared',date:today(),createdAt:new Date().toISOString(),templateId:q.body.templateId||null});save();r.json({ok:true,id,phone:n,text,url:'https://wa.me/'+n+'?text='+encodeURIComponent(text),attachmentNote:q.body.hasAttachment?'Attach your selected file manually in WhatsApp.':''})});
+app.post('/api/messages/:id/confirm',auth,(q,r)=>{const m=db.messages.find(x=>x.id===q.params.id);if(!m)return r.status(404).json({error:'Message not found'});if(m.status!=='prepared')return r.status(409).json({error:'Already confirmed'});m.status='opened';m.date=today();m.confirmedAt=new Date().toISOString();save();r.json({ok:true})});
+app.post('/api/contacts/import',auth,(q,r)=>{if(q.body.optInConfirmed!==true)return r.status(400).json({error:'Confirm that all imported contacts opted in'});const rows=Array.isArray(q.body.rows)?q.body.rows:[];if(rows.length>1000)return r.status(400).json({error:'Maximum 1,000 rows'});let added=0,skipped=0;for(const x of rows){const n=phone(x.phone||x.number);if(!valid(n)){skipped++;continue}let c=db.contacts.find(z=>z.phone===n);if(c)Object.assign(c,{name:x.name||c.name,city:x.city||c.city,offer:x.offer||c.offer,consent:true});else db.contacts.push({phone:n,name:x.name||'',city:x.city||'',offer:x.offer||'',consent:true});added++}save();r.json({ok:true,added,skipped,contacts:db.contacts.filter(x=>x.consent).slice(-rows.length)})});
+app.get('/api/analytics',auth,(_q,r)=>{const all=db.messages.filter(x=>x.status==='opened'),days={};for(let i=6;i>=0;i--){const d=new Date(Date.now()-i*86400000).toLocaleDateString('en-CA',{timeZone:'Asia/Karachi'});days[d]=0}all.forEach(x=>{if(days[x.date]!==undefined)days[x.date]++});const usage={};all.forEach(x=>{if(x.templateId)usage[x.templateId]=(usage[x.templateId]||0)+1});const top=Object.entries(usage).sort((a,b)=>b[1]-a[1])[0];r.json({totalSent:all.length,successRate:null,delivered:null,read:null,series:Object.entries(days).map(([date,count])=>({date,count})),mostUsedTemplate:top?(db.templates.find(x=>x.id===top[0])||{}).name||top[0]:'—'})});
+app.get('/api/subscription',auth,(_q,r)=>r.json({plan:plan(),messagesUsed:sent(),payments:db.payments.filter(x=>x.userId===r.user.id).map(({screenshot,...x})=>x),plans:[{id:'FREE',name:'Free Trial',price:0,limit:'50/day'},{id:'PRO',name:'Pro',price:7000,limit:'800/day'},{id:'BUSINESS',name:'Business',price:10000,limit:'Unlimited',users:3}]}));
+app.post('/api/payments',auth,(q,r)=>{if(!['PRO','BUSINESS'].includes(q.body.plan))return r.status(400).json({error:'Choose a plan'});const shot=String(q.body.screenshot||'');if(shot.length>2800000||shot&&!/^data:image\/(png|jpeg|webp);base64,/.test(shot))return r.status(400).json({error:'Upload a PNG/JPG/WEBP screenshot under 2 MB'});const p={id:'p-'+crypto.randomUUID(),userId:q.user.id,plan:q.body.plan,amount:q.body.plan==='PRO'?7000:10000,screenshot:shot,status:'pending',createdAt:new Date().toISOString()};db.payments.push(p);save();r.json({ok:true,payment:{id:p.id,status:p.status}})});
+app.get('/api/admin/payments',auth,admin,(_q,r)=>r.json(db.payments.map(({screenshot,...x})=>({...x,hasScreenshot:!!screenshot})).reverse()));
+app.get('/api/admin/payments/:id/screenshot',auth,admin,(q,r)=>{const p=db.payments.find(x=>x.id===q.params.id);if(!p||!p.screenshot)return r.status(404).json({error:'Screenshot not found'});const m=p.screenshot.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);if(!m)return r.status(400).json({error:'Invalid screenshot'});r.setHeader('Content-Type',m[1]);r.send(Buffer.from(m[2],'base64'))});
+app.post('/api/admin/payments/:id/approve',auth,admin,(q,r)=>{const p=db.payments.find(x=>x.id===q.params.id);if(!p)return r.status(404).json({error:'Payment not found'});p.status='approved';p.approvedAt=new Date().toISOString();db.subscription={plan:p.plan,status:'active',trialStartedAt:db.subscription.trialStartedAt,activatedAt:p.approvedAt,expiresAt:new Date(Date.now()+30*86400000).toISOString()};save();r.json({ok:true})});
+app.post('/api/admin/activate',auth,admin,(q,r)=>{if(!['FREE','PRO','BUSINESS'].includes(q.body.plan))return r.status(400).json({error:'Invalid plan'});db.subscription={...db.subscription,plan:q.body.plan,status:q.body.plan==='FREE'?'trial':'active',trialStartedAt:q.body.plan==='FREE'?new Date().toISOString():db.subscription.trialStartedAt,expiresAt:q.body.plan==='FREE'?null:new Date(Date.now()+30*86400000).toISOString()};save();r.json({ok:true})});
+app.get('/api/users',auth,(_q,r)=>r.json(db.users.map(safe)));
+app.post('/api/users',auth,admin,(q,r)=>{if(plan().plan!=='BUSINESS')return r.status(403).json({error:'Active Business plan required'});if(db.users.filter(x=>x.active).length>=3)return r.status(409).json({error:'Only 3 users are allowed'});const {name,username,password}=q.body;if(!name||!username||String(password||'').length<4)return r.status(400).json({error:'Enter name, username and password (4+ chars)'});if(db.users.some(x=>x.username.toLowerCase()===username.toLowerCase()))return r.status(409).json({error:'Username already exists'});const u={id:'u-'+crypto.randomUUID(),name,username,passwordHash:hash(password),role:'user',active:true};db.users.push(u);save();r.json({ok:true,user:safe(u)})});
+app.delete('/api/users/:id',auth,admin,(q,r)=>{if(q.params.id==='owner')return r.status(400).json({error:'Cannot remove owner'});const u=db.users.find(x=>x.id===q.params.id);if(u)u.active=false;save();r.json({ok:true})});
+app.get('/api/referral',auth,(_q,r)=>r.json({code:db.settings.referralCode,count:db.settings.referralCount||0,link:'https://slim-smart-whats-app-sender.vercel.app/?ref='+db.settings.referralCode}));
+app.get('/api/invoice/:id.pdf',auth,(q,r)=>{const p=db.payments.find(x=>x.id===q.params.id&&x.userId===q.user.id&&x.status==='approved');if(!p)return r.status(404).json({error:'Approved invoice not found'});const lines=['SLIM SMART - PAYMENT INVOICE','Invoice: '+p.id,'Plan: '+p.plan,'Amount: Rs. '+p.amount,'Status: PAID'],esc=s=>String(s).replace(/([\\()])/g,'\\$1'),stream='BT\n/F1 18 Tf\n50 780 Td\n('+esc(lines[0])+') Tj\n/F1 12 Tf\n0 -35 Td\n'+lines.slice(1).map(x=>'0 -24 Td\n('+esc(x)+') Tj').join('\n')+'\nET',objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+Buffer.byteLength(stream,'binary')+' >>\nstream\n'+stream+'\nendstream'];let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((obj,i)=>{offsets.push(Buffer.byteLength(pdf,'binary'));pdf+=(i+1)+' 0 obj\n'+obj+'\nendobj\n'});const xref=Buffer.byteLength(pdf,'binary');pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';r.setHeader('Content-Type','application/pdf');r.setHeader('Content-Disposition','attachment; filename="slim-smart-invoice.pdf"');r.send(Buffer.from(pdf,'binary'))});
+app.use((e,_q,r,_n)=>{console.error(e);r.status(500).json({error:'Unexpected server error'})});
+if(require.main===module)app.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('Slim Smart started'));
+module.exports=app;

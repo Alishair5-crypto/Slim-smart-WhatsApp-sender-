@@ -1,0 +1,4 @@
+{
+  "seedOnStart": true,
+  "_note": "On first local start, server.js replaces this seed marker with the initialized application data. Do not commit real customer data, passwords, payment screenshots, or message history."
+}
