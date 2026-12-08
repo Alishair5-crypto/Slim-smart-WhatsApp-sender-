@@ -223,3 +223,23 @@ The test runs migrations 001–005, checks tenant A/B visibility and cross-tenan
 ### Current cutover boundary
 
 This is still a staging milestone, not a production release. It does not automatically run migrations, seed the platform-admin allowlist, enable the tenant flag, alter production data, or merge to the production branch. The remaining gates are: run the real PostgreSQL suite against the disposable DB; complete field-level legacy reconciliation and verified backup/restore; verify the complete dashboard/payment browser flow on a staging deployment; finish conversion of the remaining legacy screens and APIs before customer-wide tenant-auth activation; and rehearse rollback. The legacy login is blocked when tenant auth is enabled, but the rest of the legacy UI remains outside this dashboard-only conversion.
+
+
+### Executed disposable PostgreSQL verification (2026-12-08)
+
+A separate Neon child branch `slim-smart-rls-test` (branch ID `br-little-wave-bihl0d55`) was created from the project branch. The test database `slimsmart_test` was created inside that child branch; migrations 001–005 were applied there only. A separate runtime role `slimsmart_rls_runtime` was used for tenant queries and verified to have both `rolsuper=false` and `rolbypassrls=false`; it does not own the tenant tables (the owner is `slimsmart_app`).
+
+Observed database checks:
+- Tenant A sees only Contact A and Tenant A settings; Tenant B sees only Contact B and Tenant B settings.
+- Tenant A cross-tenant UPDATE and DELETE affect zero rows.
+- Tenant A cross-tenant INSERT is rejected by PostgreSQL with SQLSTATE 42501.
+- Removing Tenant A membership immediately removes its row visibility.
+- Login bootstrap function returns the expected membership.
+- A payment submitter attempting self-approval is rejected with SQLSTATE 42501.
+- A different authorized platform admin approves the payment; the subscription is activated and the audit row records actor and amount.
+- A separate payment is rejected with a reason and an audit record.
+- PostgreSQL rate-limit counters allow attempts 1 and 2 and block attempt 3 at a limit of 2.
+
+These were executed as live SQL transactions against the isolated Neon test branch using the restricted runtime role. This is real PostgreSQL/RLS evidence, but it is not yet a GitHub Actions run of the Node integration harness. The test branch is separate from the production/default branch; no production migrations or writes were made.
+
+GitHub Actions on current PR head `1d7e27aea998abe546f41e52da6fab9b6376afae`: 30 tests, 29 passed, 0 failed, 1 skipped. The skipped item remains the opt-in Node-driven integration harness; the live SQL checks above were executed independently.
