@@ -1,15 +1,18 @@
 SLIM SMART WHATSAPP SENDER — BACKUP / RESTORE VERIFICATION
 Date: 2026-12-08
-Project: cold-snow-88686129 (slim-smart-whatsapp)
+Neon project: cold-snow-88686129 (slim-smart-whatsapp)
 
-[PASS] Existing backup source branch found: br-mute-mode-biunsf5a (slim-smart-backup-restore-source).
+[PASS] Existing durable backup source branch found: br-mute-mode-biunsf5a (slim-smart-backup-restore-source).
 [PASS] Fresh isolated backup clone created: br-wild-unit-bi0q6wbm (slim-smart-fresh-backup-2026-12-08).
 [PASS] Separate isolated restore-test clone created: br-restless-shape-bihloiau (slim-smart-restored-isolated-2026-12-08).
-[PASS] Restored clone is queryable and contains app_state, tenant schema, RLS policies, payment approval functions and login rate-limit functions.
-[PASS] Restored clone matches the selected durable backup source counts: 1 organization, 1 membership, 10 templates, 0 contacts, 0 messages, 0 payments, 0 payment-decision audit rows.
-[PASS] PostgreSQL login rate limiter exercised on restored clone: attempts 1 and 2 allowed; attempt 3 blocked with allowed=false for a 2-attempt threshold.
+[PASS] Restored clone is queryable and contains app_state, tenant schema, tenant RLS policies, payment approval functions and login rate-limit functions.
+[PASS] Login rate limiter exercised on restored clone: attempts 1 and 2 allowed; attempt 3 blocked (allowed=false) for a 2-attempt test threshold.
+[PASS] Restored clone was populated with isolated test fixtures for Tenant A and Tenant B. Verified scoped fixture counts: contacts A=1/B=1; templates A=10/B=1; messages A=1/B=1.
+[PASS] app_is_org_member checks: Tenant A user -> A=true/B=false; Tenant B user -> B=true/A=false.
+[PASS] Payment audit function returned the preserved test audit row: approved BUSINESS payment, Rs. 10,000, actor RLS Verify Admin.
+[PASS] Self-approval attempt against rls-self-payment was rejected by PostgreSQL with SQLSTATE 42501 (self approval is prohibited).
 
-[BLOCKED] Full two-tenant restore parity is not proven. The current expiring RLS test branch br-little-wave-bihl0d55 contains Tenant A + Tenant B, two contacts, two messages, two payment submissions and one payment_decisions audit row. The durable backup source predates Tenant B and the audit fixture.
-[BLOCKED] Neon rejected snapshot creation from the expiring child branch and rejected child-branch creation while its expiry is set. Removing the expiry is a persistent change and requires explicit user agreement; it was not changed.
-[NOT RUN] Tenant A/B isolation after restore; payment audit preservation from the current RLS test branch; browser sign-in/session expiry; Business three-user limit; payment approve/reject/self-approval against restored full fixture.
-[SAFETY] No production database or production deployment was changed.
+[IMPORTANT LIMITATION] This is a restore-clone plus isolated fixture replay, not a byte-for-byte restore of the current expiring RLS test branch. Neon rejected snapshot creation from that child branch and rejected child-branch creation while its expiry is set. Its current state contains Tenant A + Tenant B, two contacts, two messages, two payment submissions and one payment_decisions row. The durable backup source predates Tenant B and the audit fixture. The fixtures above were replayed into the isolated restore clone for verification.
+[SECURITY BLOCKER] The SQL control-plane session runs as cloud_admin (superuser/BYPASSRLS). The configured slimsmart_app role also has BYPASSRLS=true and owns the tenant tables. Therefore the available SQL session cannot prove that PostgreSQL row filters are applied to the actual application role. Policy definitions and membership-helper behavior were verified, but an authenticated NOBYPASSRLS runtime-role test remains mandatory before staging tenant auth.
+[NOT RUN] Browser login/session expiry, Business three-user UI workflow and full browser E2E.
+[SAFETY] No production database, production deployment, or production feature flag was changed.
