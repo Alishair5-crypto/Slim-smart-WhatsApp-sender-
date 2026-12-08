@@ -214,6 +214,57 @@ function createTenantRepository(pool) {
       });
     },
 
+
+    analyticsSummary(context, today, sevenDaysAgo) {
+      return run(context, async client => {
+        const [totals, daily, top] = await Promise.all([
+          client.query("SELECT COUNT(*) FILTER (WHERE status='opened')::int AS confirmed_handoffs, COUNT(*) FILTER (WHERE status='prepared')::int AS prepared, COUNT(*)::int AS total FROM messages WHERE organization_id=$1", [context.organizationId]),
+          client.query("SELECT message_date::text AS date, COUNT(*)::int AS count FROM messages WHERE organization_id=$1 AND status='opened' AND message_date >= $2 GROUP BY message_date ORDER BY message_date", [context.organizationId, sevenDaysAgo]),
+          client.query("SELECT t.name, COUNT(*)::int AS count FROM messages m JOIN message_templates t ON t.id=m.template_id AND t.organization_id=m.organization_id WHERE m.organization_id=$1 GROUP BY t.id,t.name ORDER BY count DESC,t.name LIMIT 1", [context.organizationId])
+        ]);
+        const total = Number(totals.rows[0]?.total || 0);
+        const confirmed = Number(totals.rows[0]?.confirmed_handoffs || 0);
+        return { totalSent: confirmed, prepared: Number(totals.rows[0]?.prepared || 0),
+          handoffConfirmationRate: total ? Number((confirmed / total * 100).toFixed(1)) : null,
+          mostUsedTemplate: top.rows[0]?.name || '—', series: daily.rows };
+      });
+    },
+
+    listUsers(context) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          "SELECT u.id,u.name,u.username,u.active,m.role,m.created_at FROM organization_memberships m JOIN app_users u ON u.id=m.user_id WHERE m.organization_id=$1 ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,u.name",
+          [context.organizationId]
+        );
+        return rows;
+      });
+    },
+
+    createUser(context, user) {
+      return run(context, async client => {
+        const plan = await client.query('SELECT plan FROM organization_subscriptions WHERE organization_id=$1 FOR UPDATE', [context.organizationId]);
+        if (String(plan.rows[0]?.plan || '').toUpperCase() !== 'BUSINESS') {
+          const error = new Error('Business plan is required to add team members.');
+          error.code = 'PLAN_REQUIRES_BUSINESS'; throw error;
+        }
+        const count = await client.query('SELECT COUNT(*)::int AS count FROM organization_memberships m JOIN app_users u ON u.id=m.user_id WHERE m.organization_id=$1 AND u.active=TRUE', [context.organizationId]);
+        if (Number(count.rows[0]?.count || 0) >= 3) {
+          const error = new Error('Business plan allows up to 3 active users.');
+          error.code = 'USER_LIMIT_REACHED'; throw error;
+        }
+        await client.query('INSERT INTO app_users (id,name,username,password_hash,active) VALUES ($1,$2,$3,$4,TRUE)', [user.id,user.name,user.username,user.passwordHash]);
+        await client.query("INSERT INTO organization_memberships (organization_id,user_id,role) VALUES ($1,$2,'user')", [context.organizationId,user.id]);
+        return { id:user.id,name:user.name,username:user.username,role:'user',active:true };
+      });
+    },
+
+    deleteUser(context, userId) {
+      return run(context, async client => {
+        const { rowCount } = await client.query("DELETE FROM organization_memberships WHERE organization_id=$1 AND user_id=$2 AND user_id<>$3 AND role='user'", [context.organizationId,userId,context.userId]);
+        return rowCount > 0;
+      });
+    },
+
     platformListPendingPayments(context) {
       return run(context, async client => {
         const { rows } = await client.query(
