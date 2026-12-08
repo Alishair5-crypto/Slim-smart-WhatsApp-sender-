@@ -127,3 +127,21 @@ BEGIN
      ORDER BY d.created_at DESC;
 END;
 $$;
+
+CREATE OR REPLACE FUNCTION public.app_platform_payment_screenshot(actor_id text, target_payment_id text)
+RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE screenshot text;
+BEGIN
+  IF actor_id IS DISTINCT FROM NULLIF(current_setting('app.user_id', true), '')
+     OR NOT EXISTS (SELECT 1 FROM public.platform_admins pa WHERE pa.user_id = actor_id AND pa.enabled) THEN
+    RAISE EXCEPTION 'platform admin required' USING ERRCODE = '42501';
+  END IF;
+  SELECT p.screenshot_data INTO screenshot
+    FROM public.payment_submissions p
+   WHERE p.id = target_payment_id;
+  RETURN screenshot;
+END;
+$$;
