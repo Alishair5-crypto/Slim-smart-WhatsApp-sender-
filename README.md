@@ -151,3 +151,8 @@ Migration 003 provides the controlled SECURITY DEFINER login lookup needed becau
 The new API is additive and feature-flagged. Existing dashboard endpoints and UI still use the legacy shared `app_state` object; the browser UI has not been switched to these new routes. The tenant feature flag is not enabled in Vercel. Do not apply the migrations to the live Neon database, enable the feature flag, or treat the application as production multi-tenant until a dedicated PostgreSQL test database has run all migrations and passed two-organization RLS integration tests, and legacy data has been reconciled into organizations.
 
 GitHub Actions now runs `npm test` on branch pushes and pull requests. A passing CI run is required before merge. The test suite uses controlled pool stubs; it does not replace a real PostgreSQL isolation test.
+
+
+### Milestone 10 verification update
+
+GitHub Actions Node test workflow completed successfully on the milestone branch: **21 tests passed, 0 failed**. These are automated unit/contract tests using controlled PostgreSQL pool stubs. A real Neon/PostgreSQL two-organization RLS test has not yet been run.
