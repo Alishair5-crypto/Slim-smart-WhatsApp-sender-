@@ -75,6 +75,12 @@ BEGIN
   IF payment_row.status <> 'pending' THEN
     RAISE EXCEPTION 'payment is not pending' USING ERRCODE = '55000';
   END IF;
+  IF decision_value = 'approved' AND payment_row.screenshot_data IS NULL THEN
+    RAISE EXCEPTION 'payment proof is required' USING ERRCODE = '22023';
+  END IF;
+  IF decision_value = 'rejected' AND NULLIF(BTRIM(COALESCE(reason_value,'')), '') IS NULL THEN
+    RAISE EXCEPTION 'rejection reason is required' USING ERRCODE = '22023';
+  END IF;
   IF decision_value = 'approved' AND payment_row.user_id = actor_id THEN
     RAISE EXCEPTION 'self approval is prohibited' USING ERRCODE = '42501';
   END IF;
