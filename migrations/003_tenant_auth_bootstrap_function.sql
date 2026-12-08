@@ -15,7 +15,7 @@ RETURNS TABLE (
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = pg_catalog, pg_temp
 AS $$
   SELECT u.id, u.name, u.username, u.password_hash, u.active,
          o.id AS organization_id, o.name AS organization_name, m.role
