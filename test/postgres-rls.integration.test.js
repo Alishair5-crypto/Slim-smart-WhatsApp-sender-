@@ -43,7 +43,8 @@ test('real PostgreSQL two-tenant RLS isolation', { skip: !enabled }, async () =>
     const migrations = [
       '001_tenant_schema.sql',
       '002_tenant_row_level_security.sql',
-      '003_tenant_auth_bootstrap_function.sql'
+      '003_tenant_auth_bootstrap_function.sql',
+      '004_platform_payment_approval.sql'
     ];
     for (const file of migrations) {
       const sql = fs.readFileSync(path.join(__dirname, '..', 'migrations', file), 'utf8');
@@ -108,14 +109,14 @@ test('real PostgreSQL two-tenant RLS isolation', { skip: !enabled }, async () =>
       const { rows } = await client.query('SELECT id,organization_id FROM contacts ORDER BY id');
       return rows;
     });
-    const visibleB = await asTenant(orgB,userB,async()=>{
-      const { rows } = await admin.query('SELECT id,organization_id FROM contacts ORDER BY id');
+    const visibleB = await asTenant(orgB,userB,async(client)=>{
+      const { rows } = await client.query('SELECT id,organization_id FROM contacts ORDER BY id');
       return rows;
     });
     assert.deepEqual(visibleA.map(x=>x.id),[contactA]);
     assert.deepEqual(visibleB.map(x=>x.id),[contactB]);
 
-    const crossWrite = await asTenant(orgA,userA,async()=>{
+    const crossWrite = await asTenant(orgA,userA,async(client)=>{
       await client.query('SAVEPOINT cross_tenant_insert');
       await assert.rejects(
         client.query('INSERT INTO contacts (id,organization_id,phone,name,consent) VALUES ($1,$2,$3,$4,TRUE)',
@@ -130,7 +131,7 @@ test('real PostgreSQL two-tenant RLS isolation', { skip: !enabled }, async () =>
     });
     assert.deepEqual(crossWrite,{update:0,deletion:0});
 
-    const loginLookup = await asTenant(orgA,userA,async()=>{
+    const loginLookup = await asTenant(orgA,userA,async(client)=>{
       const { rows } = await client.query('SELECT organization_id FROM app_find_login_memberships($1)',
         ['rlsa' + orgA.slice(0,8)]);
       return rows;
@@ -138,7 +139,7 @@ test('real PostgreSQL two-tenant RLS isolation', { skip: !enabled }, async () =>
     assert.deepEqual(loginLookup.map(x=>x.organization_id),[orgA]);
 
     await admin.query('DELETE FROM organization_memberships WHERE organization_id=$1 AND user_id=$2',[orgA,userA]);
-    const afterRevocation = await asTenant(orgA,userA,async()=>{
+    const afterRevocation = await asTenant(orgA,userA,async(client)=>{
       const { rows } = await client.query('SELECT id FROM contacts');
       return rows;
     });
