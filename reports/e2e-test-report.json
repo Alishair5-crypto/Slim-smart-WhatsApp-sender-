@@ -1,7 +1,14 @@
 {
-  "generatedAt": "2026-12-08T04:50:00Z",
-  "status": "NOT_RUN_STAGING_REQUIRED",
-  "environment": "No dedicated Vercel staging environment is currently configured; Preview is not being substituted.",
+  "generatedAt": "2026-12-08T04:55:00Z",
+  "status": "BLOCKED_BEFORE_BROWSER_E2E",
+  "environment": "No dedicated Vercel staging environment is configured. Preview is not being substituted.",
+  "applicationRoutes": {
+    "send": "tenant-app.js -> /api/tenant/v1/messages",
+    "templates": "tenant-app.js -> /api/tenant/v1/templates",
+    "analytics": "tenant-app.js -> /api/tenant/v1/analytics",
+    "subscription": "tenant-app.js -> /api/tenant/v1/subscription",
+    "settings": "tenant-app.js -> /api/tenant/v1/settings"
+  },
   "browserE2E": {
     "login": false,
     "dashboard": false,
@@ -10,15 +17,22 @@
     "analytics": false,
     "subscription": false,
     "payment": false,
-    "approve": false
+    "approve": false,
+    "sessionExpiry": false
   },
   "securityRegression": {
-    "crossTenantAccess": false,
-    "rateLimiting": "PASS_ON_ISOLATED_RESTORE_BRANCH",
-    "selfApproval": false,
-    "sessionExpiry": false,
-    "businessThreeUserLimit": false
+    "membershipHelperCrossTenant": "PASS",
+    "rateLimiting": "PASS_ON_ISOLATED_RESTORE_CLONE",
+    "selfApproval": "PASS_BLOCKED_SQLSTATE_42501",
+    "rlsPolicyDefinitions": "PRESENT",
+    "runtimeRlsEnforcement": "BLOCKED_RUNTIME_ROLE_BYPASSES_RLS",
+    "businessThreeUserLimit": "NOT_RUN"
   },
-  "reason": "The tenant feature flag remains disabled in Preview and no dedicated staging environment exists. Enabling tenant authentication before full two-tenant restore and browser verification would violate the requested release gates.",
+  "blockers": [
+    "Browser automation has not been run.",
+    "No dedicated staging environment exists.",
+    "The current slimsmart_app role has BYPASSRLS and owns tenant tables, so runtime RLS enforcement requires correction and a non-bypass test.",
+    "Tenant feature flag remains disabled in Preview and Production."
+  ],
   "productionTouched": false
 }
