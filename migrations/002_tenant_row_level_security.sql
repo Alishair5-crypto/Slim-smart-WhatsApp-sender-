@@ -7,11 +7,11 @@ $$;
 
 CREATE OR REPLACE FUNCTION app_is_org_member(target_org uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = public
+SET search_path = pg_catalog, pg_temp
 AS $$
   SELECT EXISTS (
     SELECT 1
-    FROM organization_memberships m
+    FROM public.organization_memberships m
     WHERE m.organization_id = target_org
       AND m.user_id = NULLIF(current_setting('app.user_id', true), '')
   )

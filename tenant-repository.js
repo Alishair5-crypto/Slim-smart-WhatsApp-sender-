@@ -2,17 +2,16 @@
 
 const { withOrganizationTransaction } = require('./tenant-context');
 
-// All methods require authenticated organization context. RLS provides a
-// second, database-enforced boundary if a query accidentally omits its filter.
 function createTenantRepository(pool) {
   const run = (context, callback) => withOrganizationTransaction(pool, context, callback);
 
   return {
-    listContacts(context) {
+    listContacts(context, limit = 500) {
+      const safeLimit = Math.max(1, Math.min(1000, Number.isInteger(limit) ? limit : 500));
       return run(context, async client => {
         const { rows } = await client.query(
-          'SELECT id, phone, name, city, offer, consent, created_at FROM contacts WHERE organization_id = $1 ORDER BY name, phone',
-          [context.organizationId]
+          'SELECT id, phone, name, city, offer, consent, created_at FROM contacts WHERE organization_id = $1 ORDER BY name, phone LIMIT $2',
+          [context.organizationId, safeLimit]
         );
         return rows;
       });
@@ -25,10 +24,30 @@ function createTenantRepository(pool) {
            VALUES ($1,$2,$3,$4,$5,$6,$7)
            ON CONFLICT (organization_id, phone) DO UPDATE
              SET name = EXCLUDED.name, city = EXCLUDED.city, offer = EXCLUDED.offer, consent = EXCLUDED.consent
-           RETURNING id, phone, name, city, offer, consent`,
+           RETURNING id, phone, name, city, offer, consent, created_at`,
           [contact.id, context.organizationId, contact.phone, contact.name || '', contact.city || '', contact.offer || '', contact.consent === true]
         );
         return rows[0];
+      });
+    },
+
+    findConsentedContactByPhone(context, phone) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          'SELECT id, phone, name, city, offer, consent FROM contacts WHERE organization_id = $1 AND phone = $2 AND consent = TRUE LIMIT 1',
+          [context.organizationId, phone]
+        );
+        return rows[0] || null;
+      });
+    },
+
+    deleteContact(context, id) {
+      return run(context, async client => {
+        const { rowCount } = await client.query(
+          'DELETE FROM contacts WHERE organization_id = $1 AND id = $2',
+          [context.organizationId, id]
+        );
+        return rowCount > 0;
       });
     },
 
@@ -42,13 +61,28 @@ function createTenantRepository(pool) {
       });
     },
 
-    createTemplate(context, template) {
+    saveTemplate(context, template) {
       return run(context, async client => {
         const { rows } = await client.query(
-          'INSERT INTO message_templates (id, organization_id, name, category, body) VALUES ($1,$2,$3,$4,$5) RETURNING id, name, category, body',
+          `INSERT INTO message_templates (id, organization_id, name, category, body)
+           VALUES ($1,$2,$3,$4,$5)
+           ON CONFLICT (id) DO UPDATE
+             SET name = EXCLUDED.name, category = EXCLUDED.category, body = EXCLUDED.body
+           WHERE message_templates.organization_id = EXCLUDED.organization_id
+           RETURNING id, name, category, body, created_at`,
           [template.id, context.organizationId, template.name, template.category || 'Promo', template.body]
         );
         return rows[0];
+      });
+    },
+
+    deleteTemplate(context, id) {
+      return run(context, async client => {
+        const { rowCount } = await client.query(
+          'DELETE FROM message_templates WHERE organization_id = $1 AND id = $2',
+          [context.organizationId, id]
+        );
+        return rowCount > 0;
       });
     },
 
@@ -56,8 +90,107 @@ function createTenantRepository(pool) {
       const safeLimit = Math.max(1, Math.min(500, Number.isInteger(limit) ? limit : 100));
       return run(context, async client => {
         const { rows } = await client.query(
-          'SELECT id, contact_id, template_id, phone, body, status, message_date, created_at FROM messages WHERE organization_id = $1 ORDER BY created_at DESC LIMIT $2',
+          'SELECT id, contact_id, template_id, phone, body, status, message_date, created_at, confirmed_at FROM messages WHERE organization_id = $1 ORDER BY created_at DESC LIMIT $2',
           [context.organizationId, safeLimit]
+        );
+        return rows;
+      });
+    },
+
+    createMessage(context, message) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          `INSERT INTO messages (id, organization_id, contact_id, template_id, phone, body, status, message_date)
+           VALUES ($1,$2,$3,$4,$5,$6,'prepared',$7)
+           RETURNING id, contact_id, template_id, phone, body, status, message_date, created_at`,
+          [message.id, context.organizationId, message.contactId || null, message.templateId || null, message.phone, message.body, message.messageDate]
+        );
+        return rows[0];
+      });
+    },
+
+    confirmMessage(context, id, messageDate) {
+      return run(context, async client => {
+        const subscription = await client.query(
+          'SELECT plan, status, trial_started_at, expires_at FROM organization_subscriptions WHERE organization_id = $1 FOR UPDATE',
+          [context.organizationId]
+        );
+        const current = subscription.rows[0];
+        if (!current) return { error: 'subscription_missing' };
+        const now = Date.now();
+        const plan = String(current.plan || 'FREE').toUpperCase();
+        const trialStart = current.trial_started_at ? new Date(current.trial_started_at).getTime() : now;
+        const trialDaysLeft = Math.max(0, 3 - Math.floor((now - trialStart) / 86400000));
+        const paidExpired = plan !== 'FREE' && current.expires_at && now > new Date(current.expires_at).getTime();
+        const trialExpired = plan === 'FREE' && trialDaysLeft === 0;
+        if (current.status === 'expired' || paidExpired || trialExpired) return { error: 'subscription_expired' };
+        const dailyLimit = plan === 'BUSINESS' ? Infinity : plan === 'PRO' ? 800 : 50;
+        if (dailyLimit !== Infinity) {
+          const usage = await client.query(
+            "SELECT COUNT(*)::int AS count FROM messages WHERE organization_id = $1 AND message_date = $2 AND status = 'opened'",
+            [context.organizationId, messageDate]
+          );
+          if (Number(usage.rows[0]?.count || 0) >= dailyLimit) return { error: 'daily_limit' };
+        }
+        const { rows } = await client.query(
+          `UPDATE messages SET status = 'opened', message_date = $3, confirmed_at = NOW()
+           WHERE organization_id = $1 AND id = $2 AND status = 'prepared'
+           RETURNING id, status, message_date, confirmed_at`,
+          [context.organizationId, id, messageDate]
+        );
+        return rows[0] ? { message: rows[0] } : { error: 'message_not_prepared' };
+      });
+    },
+
+    getSettings(context) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          'SELECT settings, updated_at FROM organization_settings WHERE organization_id = $1 LIMIT 1',
+          [context.organizationId]
+        );
+        return rows[0] || null;
+      });
+    },
+
+    updateSettings(context, settings) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          `INSERT INTO organization_settings (organization_id, settings, updated_at)
+           VALUES ($1, $2::jsonb, NOW())
+           ON CONFLICT (organization_id) DO UPDATE
+             SET settings = organization_settings.settings || EXCLUDED.settings, updated_at = NOW()
+           RETURNING settings, updated_at`,
+          [context.organizationId, JSON.stringify(settings)]
+        );
+        return rows[0];
+      });
+    },
+
+    getSubscription(context) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          'SELECT plan, status, trial_started_at, activated_at, expires_at, updated_at FROM organization_subscriptions WHERE organization_id = $1 LIMIT 1',
+          [context.organizationId]
+        );
+        return rows[0] || null;
+      });
+    },
+
+    getDailyMessageCount(context, messageDate) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          "SELECT COUNT(*)::int AS count FROM messages WHERE organization_id = $1 AND message_date = $2 AND status = 'opened'",
+          [context.organizationId, messageDate]
+        );
+        return Number(rows[0]?.count || 0);
+      });
+    },
+
+    listPayments(context) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          'SELECT id, user_id, plan, amount_pkr, status, created_at, approved_at, (screenshot_data IS NOT NULL) AS has_screenshot FROM payment_submissions WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 100',
+          [context.organizationId]
         );
         return rows;
       });
@@ -66,8 +199,8 @@ function createTenantRepository(pool) {
     createPayment(context, payment) {
       return run(context, async client => {
         const { rows } = await client.query(
-          'INSERT INTO payment_submissions (id, organization_id, user_id, plan, amount_pkr, screenshot_data, status) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, plan, amount_pkr, status, created_at',
-          [payment.id, context.organizationId, context.userId, payment.plan, payment.amount, payment.screenshotData || null, 'pending']
+          'INSERT INTO payment_submissions (id, organization_id, user_id, plan, amount_pkr, screenshot_data, status) VALUES ($1,$2,$3,$4,$5,$6,\'pending\') RETURNING id, plan, amount_pkr, status, created_at',
+          [payment.id, context.organizationId, context.userId, payment.plan, payment.amount, payment.screenshotData || null]
         );
         return rows[0];
       });

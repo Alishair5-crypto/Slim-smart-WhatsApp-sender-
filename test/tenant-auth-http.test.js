@@ -21,18 +21,24 @@ function response() {
 }
 
 function poolFor(rows = [account]) {
+  const query = async (sql, params) => {
+    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql) || sql.includes('set_config(')) return { rows: [] };
+    if (sql.includes('app_find_login_memberships')) return { rows };
+    if (sql.includes('SELECT u.id AS user_id')) {
+      return { rows: rows.map(x => ({
+        user_id: x.id, name: x.name, username: x.username,
+        organization_id: x.organization_id, role: x.role
+      })) };
+    }
+    throw new Error('Unexpected SQL in test');
+  };
   return {
-    async query(sql, params) {
-      if (sql.includes('SELECT u.id AS user_id')) {
-        return { rows: rows.map(x => ({
-          user_id: x.id, name: x.name, username: x.username,
-          organization_id: x.organization_id, role: x.role
-        })) };
-      }
-      if (sql.includes('FROM app_users u') && sql.includes('organization_memberships')) {
-        return { rows };
-      }
-      throw new Error('Unexpected SQL in test');
+    query,
+    async connect() {
+      return {
+        query,
+        release() {}
+      };
     }
   };
 }

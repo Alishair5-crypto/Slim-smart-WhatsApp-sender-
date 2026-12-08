@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { requireTenantContext } = require('./tenant-context');
+const { requireTenantContext, withOrganizationTransaction } = require('./tenant-context');
 
 const ROLES = new Set(['owner', 'admin', 'user']);
 
@@ -50,17 +50,24 @@ function verifyTenantSession(token, secret, now = Date.now()) {
 // member or disabled account cannot keep using a still-valid signed cookie.
 async function resolveTenantSession(pool, token, secret, now = Date.now()) {
   const session = verifyTenantSession(token, secret, now);
-  if (!session || !pool || typeof pool.query !== 'function') return null;
-  const { rows } = await pool.query(
-    `SELECT u.id AS user_id, u.name, u.username, m.organization_id, m.role
-       FROM app_users u
-       JOIN organization_memberships m ON m.user_id = u.id
-      WHERE u.id = $1
-        AND m.organization_id = $2
-        AND m.role = $3
-        AND u.active = TRUE
-      LIMIT 1`,
-    [session.userId, session.organizationId, session.role]
+  if (!session || !pool || typeof pool.connect !== 'function') return null;
+  const rows = await withOrganizationTransaction(
+    pool,
+    { userId: session.userId, organizationId: session.organizationId },
+    async client => {
+      const result = await client.query(
+        `SELECT u.id AS user_id, u.name, u.username, m.organization_id, m.role
+           FROM app_users u
+           JOIN organization_memberships m ON m.user_id = u.id
+          WHERE u.id = $1
+            AND m.organization_id = $2
+            AND m.role = $3
+            AND u.active = TRUE
+          LIMIT 1`,
+        [session.userId, session.organizationId, session.role]
+      );
+      return result.rows;
+    }
   );
   if (!rows[0]) return null;
   return {

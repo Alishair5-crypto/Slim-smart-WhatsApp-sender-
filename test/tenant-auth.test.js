@@ -43,6 +43,7 @@ test('login lookup is parameterized and rejects invalid usernames', async () => 
   const { pool, calls } = fakePool();
   await findTenantLogin(pool, 'Owner_1');
   assert.equal(calls[0].params[0], 'owner_1');
+  assert.match(calls[0].sql, /app_find_login_memberships/);
   await assert.rejects(() => findTenantLogin(pool, 'x; DROP TABLE app_users'));
   assert.throws(() => normalizeUsername('ab'));
 });
