@@ -1,0 +1,22 @@
+SLIM SMART WHATSAPP SENDER — SECURITY VERIFICATION
+Date: 2026-12-08
+Branch: slim-smart-rls-test-fullstate-restore-2026-12-08 (br-polished-voice-bi0zgjj7)
+Database: slimsmart
+Runtime role: slimsmart_runtime
+
+[PASS] rolcanlogin=true
+[PASS] rolbypassrls=false
+[PASS] Runtime role owns zero tenant tables.
+[PASS] Tenant tables owned by slimsmart_app; RLS enabled and FORCE ROW LEVEL SECURITY enabled on all seven tenant tables.
+[PASS] Tenant A context: contacts visible=1; Tenant B contacts/templates/messages all invisible (0 rows).
+[PASS] Tenant B context: contacts visible=1; Tenant A contacts/templates/messages all invisible (0 rows).
+[PASS] Cross-tenant INSERT rejected by PostgreSQL: SQLSTATE 42501, row-level security policy violation.
+[PASS] Legacy app_state access denied: SQLSTATE 42501.
+[PASS] app_users.password_hash access denied: SQLSTATE 42501.
+[PASS] Payment audit function returned approved BUSINESS payment, Rs. 10,000, actor rls-verify-admin.
+[PASS] Self-approval attempt rejected: SQLSTATE 42501, self approval is prohibited.
+[PASS] Rate limiter: attempts 1/2 allowed; attempt 3 denied.
+[PASS] Synthetic rate-limit test row removed after test; restored data fingerprint returned to exact backup/source equality.
+
+IMPORTANT
+The legacy slimsmart_app role remains BYPASSRLS=true and owns tenant tables. Staging must connect only as slimsmart_runtime (NOBYPASSRLS) and must not reuse slimsmart_app. Migration 006 is committed in the milestone branch; this log records equivalent least-privilege grants and enforced RLS on the isolated restored branch only. Production database roles were not changed.
