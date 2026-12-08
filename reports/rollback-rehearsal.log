@@ -1,0 +1,12 @@
+SLIM SMART WHATSAPP SENDER — DEPLOY / ROLLBACK REHEARSAL
+Date: 2026-12-08
+Status: NOT RUN — staging deployment unavailable.
+
+[READY] Dedicated staging project and staging-only environment variables are configured.
+[BLOCKED] Vercel returned HTTP 402 api-deployments-free-per-day (daily free deployment limit exceeded).
+[NOT RUN] Deploy new milestone build.
+[NOT RUN] Smoke-test staging.
+[NOT RUN] Roll back to previous deployment.
+[NOT RUN] Verify previous version is serving traffic.
+[NOT RUN] Verify tenant data and payment audit records remain intact after rollback.
+No production deployment, alias change, or rollback was performed.
