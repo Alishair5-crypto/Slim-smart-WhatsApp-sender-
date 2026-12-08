@@ -72,6 +72,108 @@ function createTenantBusinessRouter({ pool, secret }) {
   const ownerOrAdmin = (req, res, next) => ['owner', 'admin'].includes(req.tenant.role)
     ? next() : res.status(403).json({ error: 'Owner or admin permission required.' });
 
+  router.get('/dashboard', async (req, res) => {
+    try {
+      const today = karachiDate();
+      const since = new Date(Date.now() - 6 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+      const data = await repository.dashboardSummary(req.tenant, today, since);
+      const access = subscriptionAccess(data.subscription);
+      res.json({
+        totalSent: data.totalSent,
+        todaySent: data.todaySent,
+        templatesCount: data.templatesCount,
+        activePlan: data.subscription?.plan || 'FREE',
+        subscriptionStatus: data.subscription?.status || 'missing',
+        daysLeft: access.daysLeft ?? 0,
+        dailyLimit: access.limit === Infinity ? 'Unlimited' : access.limit,
+        last7Days: data.last7Days
+      });
+    } catch (error) {
+      console.error('Tenant dashboard query failed:', error.message);
+      res.status(503).json({ error: 'Dashboard data is temporarily unavailable.' });
+    }
+  });
+
+  // Platform-admin access is checked inside SECURITY DEFINER SQL functions
+  // against the authenticated user id in the transaction-local context.
+  router.get('/platform-admin/payments', async (req, res) => {
+    try {
+      const payments = await repository.platformListPendingPayments(req.tenant);
+      res.json({ payments });
+    } catch (error) {
+      const forbidden = error.code === '42501';
+      res.status(forbidden ? 403 : 503).json({
+        error: forbidden ? 'Platform-admin permission required.' : 'Payment queue is temporarily unavailable.'
+      });
+    }
+  });
+
+  router.get('/platform-admin/payments/:id/screenshot', async (req, res) => {
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid payment ID.' });
+    try {
+      const screenshot = await repository.platformPaymentScreenshot(req.tenant, req.params.id);
+      if (!screenshot) return res.status(404).json({ error: 'Payment screenshot not found.' });
+      const match = screenshot.match(/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+      if (!match || Buffer.from(match[2], 'base64').length > 2 * 1024 * 1024) {
+        return res.status(422).json({ error: 'Stored payment screenshot is invalid.' });
+      }
+      res.setHeader('Content-Type', match[1]);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.send(Buffer.from(match[2], 'base64'));
+    } catch (error) {
+      const forbidden = error.code === '42501';
+      res.status(forbidden ? 403 : 503).json({
+        error: forbidden ? 'Platform-admin permission required.' : 'Payment screenshot is unavailable.'
+      });
+    }
+  });
+
+  router.post('/platform-admin/payments/:id/decision', async (req, res) => {
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid payment ID.' });
+    const decision = String(req.body?.decision || '').toLowerCase();
+    const reason = String(req.body?.reason || '').trim();
+    if (!['approved', 'rejected'].includes(decision)) return res.status(400).json({ error: 'Choose approve or reject.' });
+    if (decision === 'rejected' && !reason) return res.status(400).json({ error: 'A rejection reason is required.' });
+    if (reason.length > 500) return res.status(400).json({ error: 'Reason must be 500 characters or fewer.' });
+    try {
+      const result = await repository.platformDecidePayment(req.tenant, req.params.id, decision, reason);
+      if (!result) return res.status(404).json({ error: 'Payment not found.' });
+      res.json({
+        ok: true,
+        payment: result,
+        notification: {
+          channel: 'manual_whatsapp',
+          message: decision === 'approved'
+            ? 'Your Slim Smart payment has been approved. Your ' + result.plan + ' plan is now active for 30 days.'
+            : 'Your Slim Smart payment was not approved. Reason: ' + reason
+        }
+      });
+    } catch (error) {
+      const status = error.code === '42501' ? 403
+        : error.code === 'P0002' ? 404
+        : error.code === '55000' ? 409 : 503;
+      res.status(status).json({
+        error: error.code === '42501' ? 'Platform-admin permission required. Self-approval is prohibited.'
+          : error.code === 'P0002' ? 'Payment not found.'
+          : error.code === '55000' ? 'This payment has already been decided.'
+          : 'Payment decision could not be saved.'
+      });
+    }
+  });
+
+  router.get('/platform-admin/payments/:id/audit', async (req, res) => {
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid payment ID.' });
+    try {
+      const audit = await repository.platformPaymentAudit(req.tenant, req.params.id);
+      res.json({ audit });
+    } catch (error) {
+      const forbidden = error.code === '42501';
+      res.status(forbidden ? 403 : 503).json({
+        error: forbidden ? 'Platform-admin permission required.' : 'Payment audit is unavailable.'
+      });
+    }
+  });
+
   router.get('/contacts', async (req, res) => {
     try { res.json(await repository.listContacts(req.tenant, Number(req.query.limit) || 500)); }
     catch (e) { console.error(e); res.status(503).json({ error: 'Contacts are temporarily unavailable.' }); }
