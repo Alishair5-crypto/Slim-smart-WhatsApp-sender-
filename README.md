@@ -107,3 +107,18 @@ cutover plan exist.**
 - Public architecture references and adoption decisions are documented in `docs/OPEN_SOURCE_REFERENCES.md`.
 
 **Cutover boundary:** the tenant session helper is not yet wired into the live Express `auth` middleware or browser login. Existing business routes still use the legacy shared `app_state` model. No production database migration or RLS activation was performed. The session helper's tests use a controlled PostgreSQL-pool stub; a real Neon/PostgreSQL integration test is still required.
+
+
+## Tenant authentication HTTP integration milestone
+
+- Added opt-in tenant authentication endpoints: `POST /api/tenant/login`, `GET /api/tenant/me`, and `POST /api/tenant/logout`.
+- Tenant sessions use a separate `ss_tenant_session` HttpOnly cookie; hosted deployments mark it Secure and it uses SameSite=Strict.
+- Login checks the relational `app_users` and `organization_memberships` records, and session reads revalidate the active user and membership in PostgreSQL.
+- Tenant login has a per-instance in-memory attempt throttle (10 failed attempts / 15 minutes). This is not a distributed production rate limiter.
+- Accounts with more than one organization membership are rejected with HTTP 409 instead of silently selecting an arbitrary workspace.
+
+### Activation and safety boundary
+
+The routes are disabled unless `TENANT_AUTH_ENABLED=true` is set. They are deliberately separate from the existing legacy login and do not grant access to the current legacy business API routes. Do not enable the flag for customer traffic yet: the existing dashboard, contacts, templates, messages, payments, subscriptions and user-management APIs still read/write the shared `app_state` JSONB object.
+
+The tenant relational migration must be applied to a dedicated test database first. Existing users must be migrated and reconciled, workspace selection must be implemented for multi-organization accounts, and tenant-scoped business APIs plus real two-tenant PostgreSQL/RLS tests must be completed before any production authentication cutover. No live Neon migration, production data change, or production deployment is performed by this milestone.
