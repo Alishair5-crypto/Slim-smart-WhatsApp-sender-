@@ -26,7 +26,7 @@ function createTenantAuthHandlers({ pool, secret, verifyPassword, secureCookies 
 
   return {
     async login(req, res) {
-      const ip = String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+      const ip = String(req.socket?.remoteAddress || 'unknown');
       const now = Date.now();
       const attempt = loginAttempts.get(ip) || { count: 0, resetAt: now + 15 * 60 * 1000 };
       if (now > attempt.resetAt) { attempt.count = 0; attempt.resetAt = now + 15 * 60 * 1000; }
