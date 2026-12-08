@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#128c7e"><title>Slim Smart — Tenant Dashboard</title>
+<link rel="stylesheet" href="/tenant-dashboard.css">
+</head>
+<body>
+<main class="shell">
+  <section id="login" class="login-card">
+    <div class="brand-mark">S</div><p class="eyebrow">SLIM SMART WORKSPACE</p>
+    <h1>Welcome back</h1><p class="muted">Sign in to your business workspace.</p>
+    <form id="login-form"><label for="username">Username</label><input id="username" autocomplete="username" required>
+    <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">Sign in</button><p id="login-error" class="error" role="alert"></p></form>
+  </section>
+  <section id="workspace" class="hidden">
+    <header class="topbar"><div><p class="eyebrow">YOUR WORKSPACE</p><h1 id="org-name">Dashboard</h1><p id="user-line" class="muted"></p></div><button id="logout" class="btn ghost">Log out</button></header>
+    <div id="error-banner" class="notice hidden" role="alert"></div>
+    <section class="stats" aria-label="Business summary">
+      <article class="stat"><span>Total Sent</span><strong id="total-sent">—</strong><small>Confirmed WhatsApp handoffs</small></article>
+      <article class="stat"><span>Today Sent</span><strong id="today-sent">—</strong><small id="daily-limit">Daily usage</small></article>
+      <article class="stat"><span>Templates</span><strong id="templates-count">—</strong><small>Saved in this workspace</small></article>
+      <article class="stat"><span>Active Plan</span><strong id="active-plan">—</strong><small id="plan-status">Subscription status</small></article>
+    </section>
+    <section class="panel"><div class="panel-head"><div><h2>Last 7 days</h2><p class="muted">Tenant-scoped confirmed activity</p></div></div><div id="chart" class="chart" aria-label="Daily confirmed WhatsApp handoffs"></div></section>
+    <section id="platform-admin" class="panel hidden"><div class="panel-head"><div><h2>Platform payment approvals</h2><p class="muted">Review pending requests, decide once, and retain an audit record.</p></div><button id="refresh-payments" class="btn ghost">Refresh</button></div><div id="payments-list" class="payment-list"><p class="muted">Loading payment queue…</p></div></section>
+    <section class="footnote"><strong>WhatsApp status limitation</strong><p>These totals count the user's confirmation that WhatsApp was opened and Send was pressed. The wa.me workflow cannot verify delivery or read receipts.</p></section>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/tenant-dashboard.js" defer></script>
+</body></html>
