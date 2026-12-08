@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-12-08T04:50:00Z",
+  "status": "NOT_RUN_STAGING_REQUIRED",
+  "environment": "No dedicated Vercel staging environment is currently configured; Preview is not being substituted.",
+  "browserE2E": {
+    "login": false,
+    "dashboard": false,
+    "send": false,
+    "templates": false,
+    "analytics": false,
+    "subscription": false,
+    "payment": false,
+    "approve": false
+  },
+  "securityRegression": {
+    "crossTenantAccess": false,
+    "rateLimiting": "PASS_ON_ISOLATED_RESTORE_BRANCH",
+    "selfApproval": false,
+    "sessionExpiry": false,
+    "businessThreeUserLimit": false
+  },
+  "reason": "The tenant feature flag remains disabled in Preview and no dedicated staging environment exists. Enabling tenant authentication before full two-tenant restore and browser verification would violate the requested release gates.",
+  "productionTouched": false
+}
