@@ -6,12 +6,12 @@ const { resolveTenantSession } = require('./tenant-session');
 const { readCookie } = require('./tenant-auth-http');
 const { createTenantRepository } = require('./tenant-repository');
 
-const PHONE_RE = /^923\\d{9}$/;
+const PHONE_RE = /^923\d{9}$/;
 const PLANS = { PRO: 7000, BUSINESS: 10000 };
 const ALLOWED_SETTINGS = ['businessName', 'whatsappNumber', 'defaultMessage', 'autoReplyEnabled', 'autoReplyText'];
 
 function normalizePhone(value) {
-  let phone = String(value || '').replace(/\\D/g, '');
+  let phone = String(value || '').replace(/\D/g, '');
   if (phone.startsWith('0')) phone = '92' + phone.slice(1);
   if (phone.startsWith('3') && phone.length === 10) phone = '92' + phone;
   return phone;
