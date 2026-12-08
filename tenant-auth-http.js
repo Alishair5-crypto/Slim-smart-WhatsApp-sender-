@@ -16,6 +16,8 @@ function createTenantAuthHandlers({ pool, secret, verifyPassword, secureCookies 
   if (!pool || typeof pool.query !== 'function') throw new TypeError('A PostgreSQL pool is required.');
   if (typeof verifyPassword !== 'function') throw new TypeError('A password verifier is required.');
 
+  const loginAttempts = new Map();
+
   const cookie = (res, value) => {
     const attributes = ['ss_tenant_session=' + value, 'HttpOnly', 'Path=/', 'SameSite=Strict', 'Max-Age=' + (value ? 28800 : 0)];
     if (secureCookies) attributes.push('Secure');
@@ -24,11 +26,22 @@ function createTenantAuthHandlers({ pool, secret, verifyPassword, secureCookies 
 
   return {
     async login(req, res) {
+      const ip = String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+      const now = Date.now();
+      const attempt = loginAttempts.get(ip) || { count: 0, resetAt: now + 15 * 60 * 1000 };
+      if (now > attempt.resetAt) { attempt.count = 0; attempt.resetAt = now + 15 * 60 * 1000; }
+      if (attempt.count >= 10) {
+        res.setHeader('Retry-After', String(Math.max(1, Math.ceil((attempt.resetAt - now) / 1000))));
+        return res.status(429).json({ error: 'Too many login attempts. Try again later.' });
+      }
       try {
         const account = await findTenantLogin(pool, req.body?.username);
         if (!account || !account.active || !verifyPassword(req.body?.password, account.password_hash)) {
+          attempt.count += 1;
+          loginAttempts.set(ip, attempt);
           return res.status(401).json({ error: 'Incorrect username or password' });
         }
+        loginAttempts.delete(ip);
         const token = issueTenantSession({
           userId: account.id,
           organizationId: account.organization_id,
