@@ -196,6 +196,64 @@ function createTenantRepository(pool) {
       });
     },
 
+    dashboardSummary(context, today, sevenDaysAgo) {
+      return run(context, async client => {
+        const [totals, daily, subscription, templates] = await Promise.all([
+          client.query("SELECT COUNT(*) FILTER (WHERE status = 'opened')::int AS total_sent, COUNT(*) FILTER (WHERE status = 'opened' AND message_date = $2)::int AS today_sent FROM messages WHERE organization_id = $1", [context.organizationId, today]),
+          client.query("SELECT message_date::text AS date, COUNT(*)::int AS count FROM messages WHERE organization_id = $1 AND status = 'opened' AND message_date >= $2 GROUP BY message_date ORDER BY message_date", [context.organizationId, sevenDaysAgo]),
+          client.query("SELECT plan, status, trial_started_at, activated_at, expires_at FROM organization_subscriptions WHERE organization_id = $1 LIMIT 1", [context.organizationId]),
+          client.query("SELECT COUNT(*)::int AS count FROM message_templates WHERE organization_id = $1", [context.organizationId])
+        ]);
+        return {
+          totalSent: Number(totals.rows[0]?.total_sent || 0),
+          todaySent: Number(totals.rows[0]?.today_sent || 0),
+          templatesCount: Number(templates.rows[0]?.count || 0),
+          subscription: subscription.rows[0] || null,
+          last7Days: daily.rows
+        };
+      });
+    },
+
+    platformListPendingPayments(context) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          'SELECT * FROM public.app_platform_list_pending_payments($1)',
+          [context.userId]
+        );
+        return rows;
+      });
+    },
+
+    platformDecidePayment(context, paymentId, decision, reason) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          'SELECT * FROM public.app_platform_decide_payment($1,$2,$3,$4)',
+          [context.userId, paymentId, decision, reason || null]
+        );
+        return rows[0] || null;
+      });
+    },
+
+    platformPaymentAudit(context, paymentId) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          'SELECT * FROM public.app_platform_payment_audit($1,$2)',
+          [context.userId, paymentId]
+        );
+        return rows;
+      });
+    },
+
+    platformPaymentScreenshot(context, paymentId) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          'SELECT public.app_platform_payment_screenshot($1,$2) AS screenshot',
+          [context.userId, paymentId]
+        );
+        return rows[0]?.screenshot || null;
+      });
+    },
+
     createPayment(context, payment) {
       return run(context, async client => {
         const { rows } = await client.query(
