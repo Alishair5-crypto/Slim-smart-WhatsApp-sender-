@@ -116,13 +116,16 @@ test('real PostgreSQL two-tenant RLS isolation', { skip: !enabled }, async () =>
     assert.deepEqual(visibleB.map(x=>x.id),[contactB]);
 
     const crossWrite = await asTenant(orgA,userA,async()=>{
+      await client.query('SAVEPOINT cross_tenant_insert');
       await assert.rejects(
-        admin.query('INSERT INTO contacts (id,organization_id,phone,name,consent) VALUES ($1,$2,$3,$4,TRUE)',
+        client.query('INSERT INTO contacts (id,organization_id,phone,name,consent) VALUES ($1,$2,$3,$4,TRUE)',
           ['rls-cross-' + randomUUID(),orgB,'923021234567','Cross tenant']),
         error => error.code === '42501'
       );
-      const update = await admin.query('UPDATE contacts SET name=$1 WHERE id=$2 RETURNING id',['hacked',contactB]);
-      const deletion = await admin.query('DELETE FROM contacts WHERE id=$1 RETURNING id',[contactB]);
+      await client.query('ROLLBACK TO SAVEPOINT cross_tenant_insert');
+      await client.query('RELEASE SAVEPOINT cross_tenant_insert');
+      const update = await client.query('UPDATE contacts SET name=$1 WHERE id=$2 RETURNING id',['hacked',contactB]);
+      const deletion = await client.query('DELETE FROM contacts WHERE id=$1 RETURNING id',[contactB]);
       return { update:update.rowCount, deletion:deletion.rowCount };
     });
     assert.deepEqual(crossWrite,{update:0,deletion:0});
