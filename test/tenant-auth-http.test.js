@@ -22,6 +22,7 @@ function response() {
 
 function poolFor(rows = [account]) {
   const query = async (sql, params) => {
+    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql) || sql.includes('set_config(')) return { rows: [] };
     if (sql.includes('app_find_login_memberships')) return { rows };
     if (sql.includes('SELECT u.id AS user_id')) {
       return { rows: rows.map(x => ({
