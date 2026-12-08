@@ -95,7 +95,7 @@ test('real PostgreSQL two-tenant RLS isolation', { skip: !enabled }, async () =>
       try {
         await admin.query('SET LOCAL ROLE ' + quoteIdentifier(runtimeRole));
         await admin.query("SELECT set_config('app.organization_id',$1,true), set_config('app.user_id',$2,true)", [orgId,userId]);
-        const result = await work();
+        const result = await work(admin);
         await admin.query('ROLLBACK');
         return result;
       } catch (error) {
@@ -104,8 +104,8 @@ test('real PostgreSQL two-tenant RLS isolation', { skip: !enabled }, async () =>
       }
     }
 
-    const visibleA = await asTenant(orgA,userA,async()=>{
-      const { rows } = await admin.query('SELECT id,organization_id FROM contacts ORDER BY id');
+    const visibleA = await asTenant(orgA,userA,async(client)=>{
+      const { rows } = await client.query('SELECT id,organization_id FROM contacts ORDER BY id');
       return rows;
     });
     const visibleB = await asTenant(orgB,userB,async()=>{
@@ -131,7 +131,7 @@ test('real PostgreSQL two-tenant RLS isolation', { skip: !enabled }, async () =>
     assert.deepEqual(crossWrite,{update:0,deletion:0});
 
     const loginLookup = await asTenant(orgA,userA,async()=>{
-      const { rows } = await admin.query('SELECT organization_id FROM app_find_login_memberships($1)',
+      const { rows } = await client.query('SELECT organization_id FROM app_find_login_memberships($1)',
         ['rlsa' + orgA.slice(0,8)]);
       return rows;
     });
@@ -139,7 +139,7 @@ test('real PostgreSQL two-tenant RLS isolation', { skip: !enabled }, async () =>
 
     await admin.query('DELETE FROM organization_memberships WHERE organization_id=$1 AND user_id=$2',[orgA,userA]);
     const afterRevocation = await asTenant(orgA,userA,async()=>{
-      const { rows } = await admin.query('SELECT id FROM contacts');
+      const { rows } = await client.query('SELECT id FROM contacts');
       return rows;
     });
     assert.deepEqual(afterRevocation,[], 'Revoked membership must immediately lose tenant row visibility');
