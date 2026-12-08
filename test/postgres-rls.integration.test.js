@@ -86,7 +86,7 @@ test('real PostgreSQL two-tenant RLS, payment approval and distributed throttlin
     await admin.query('INSERT INTO contacts (id,organization_id,phone,name,consent) VALUES ($1,$2,$3,$4,TRUE),($5,$6,$7,$8,TRUE)',
       [contactA,orgA,phoneA,'Contact A',contactB,orgB,phoneB,'Contact B']);
     await admin.query('INSERT INTO platform_admins (user_id,enabled) VALUES ($1,TRUE),($2,TRUE)',[userA,userB]);
-    await admin.query("INSERT INTO payment_submissions (id,organization_id,user_id,plan,amount_pkr,status) VALUES ($1,$2,$3,'PRO',7000,'pending'),($4,$5,$6,'BUSINESS',10000,'pending')",
+    await admin.query("INSERT INTO payment_submissions (id,organization_id,user_id,plan,amount_pkr,screenshot_data,status) VALUES ($1,$2,$3,'PRO',7000,'data:image/png;base64,aGVsbG8=','pending'),($4,$5,$6,'BUSINESS',10000,'data:image/png;base64,aGVsbG8=','pending')",
       [paymentA,orgA,userA,paymentB,orgA,userA]);
     await admin.query('COMMIT');
 
