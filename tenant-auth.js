@@ -13,7 +13,7 @@ function normalizeUsername(value) {
 }
 
 function normalizeOrganizationName(value) {
-  const name = String(value || '').trim().replace(/\\s+/g, ' ');
+  const name = String(value || '').trim().replace(/\s+/g, ' ');
   if (name.length < 2 || name.length > 100) {
     const error = new Error('Business name must be between 2 and 100 characters.');
     error.status = 400;
@@ -30,7 +30,7 @@ async function createOrganizationAndOwner(pool, input) {
   if (!pool || typeof pool.connect !== 'function') throw new TypeError('A PostgreSQL pool is required.');
   const name = normalizeOrganizationName(input?.organizationName);
   const username = normalizeUsername(input?.username);
-  const ownerName = String(input?.ownerName || '').trim().replace(/\\s+/g, ' ');
+  const ownerName = String(input?.ownerName || '').trim().replace(/\s+/g, ' ');
   const passwordHash = String(input?.passwordHash || '');
   if (ownerName.length < 2 || ownerName.length > 100) {
     const error = new Error('Owner name must be between 2 and 100 characters.');
