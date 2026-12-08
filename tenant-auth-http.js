@@ -41,7 +41,6 @@ function createTenantAuthHandlers({ pool, secret, verifyPassword, secureCookies 
           res.setHeader('Retry-After', String(Math.max(1, Math.ceil((new Date(blocked.reset_at).getTime() - Date.now()) / 1000))));
           return res.status(429).json({ error: 'Too many login attempts. Try again later.' });
         }
-      try {
         const account = await findTenantLogin(pool, req.body?.username);
         if (!account || !account.active || !verifyPassword(req.body?.password, account.password_hash)) {
           return res.status(401).json({ error: 'Incorrect username or password' });
