@@ -9,7 +9,9 @@
     "dev": "node --watch server.js",
     "db:migrate:legacy": "node scripts/migrate-legacy-state.js",
     "test": "node --test",
-    "db:reconcile:legacy": "node scripts/reconcile-legacy-state.js"
+    "db:reconcile:legacy": "node scripts/reconcile-legacy-state.js",
+    "db:reconcile:fields": "node scripts/field-level-reconciliation.js",
+    "db:migrate:timestamps": "node scripts/run-migration.js migrations/006_tenant_updated_at.sql"
   },
   "engines": {
     "node": ">=18"
