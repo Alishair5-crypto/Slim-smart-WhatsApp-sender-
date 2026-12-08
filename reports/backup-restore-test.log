@@ -1,18 +1,42 @@
-SLIM SMART WHATSAPP SENDER — BACKUP / RESTORE VERIFICATION
+SLIM SMART WHATSAPP SENDER — EXACT FULL-STATE BACKUP / RESTORE
 Date: 2026-12-08
-Neon project: cold-snow-88686129 (slim-smart-whatsapp)
+Neon project: cold-snow-88686129
+Database source branch: slim-smart-rls-test (br-little-wave-bihl0d55)
 
-[PASS] Existing durable backup source branch found: br-mute-mode-biunsf5a (slim-smart-backup-restore-source).
-[PASS] Fresh isolated backup clone created: br-wild-unit-bi0q6wbm (slim-smart-fresh-backup-2026-12-08).
-[PASS] Separate isolated restore-test clone created: br-restless-shape-bihloiau (slim-smart-restored-isolated-2026-12-08).
-[PASS] Restored clone is queryable and contains app_state, tenant schema, tenant RLS policies, payment approval functions and login rate-limit functions.
-[PASS] Login rate limiter exercised on restored clone: attempts 1 and 2 allowed; attempt 3 blocked (allowed=false) for a 2-attempt test threshold.
-[PASS] Restored clone was populated with isolated test fixtures for Tenant A and Tenant B. Verified scoped fixture counts: contacts A=1/B=1; templates A=10/B=1; messages A=1/B=1.
-[PASS] app_is_org_member checks: Tenant A user -> A=true/B=false; Tenant B user -> B=true/A=false.
-[PASS] Payment audit function returned the preserved test audit row: approved BUSINESS payment, Rs. 10,000, actor RLS Verify Admin.
-[PASS] Self-approval attempt against rls-self-payment was rejected by PostgreSQL with SQLSTATE 42501 (self approval is prohibited).
+EXPIRATION
+[PASS] Explicit user authorization received to remove source branch expiration.
+[PASS] Source branch expires_at set to NULL. Source branch remains ready and persistent.
 
-[IMPORTANT LIMITATION] This is a restore-clone plus isolated fixture replay, not a byte-for-byte restore of the current expiring RLS test branch. Neon rejected snapshot creation from that child branch and rejected child-branch creation while its expiry is set. Its current state contains Tenant A + Tenant B, two contacts, two messages, two payment submissions and one payment_decisions row. The durable backup source predates Tenant B and the audit fixture. The fixtures above were replayed into the isolated restore clone for verification.
-[SECURITY BLOCKER] The SQL control-plane session runs as cloud_admin (superuser/BYPASSRLS). The configured slimsmart_app role also has BYPASSRLS=true and owns the tenant tables. Therefore the available SQL session cannot prove that PostgreSQL row filters are applied to the actual application role. Policy definitions and membership-helper behavior were verified, but an authenticated NOBYPASSRLS runtime-role test remains mandatory before staging tenant auth.
-[NOT RUN] Browser login/session expiry, Business three-user UI workflow and full browser E2E.
-[SAFETY] No production database, production deployment, or production feature flag was changed.
+FULL-STATE BRANCHES
+[PASS] Exact child backup created from source: slim-smart-rls-test-fullstate-backup-2026-12-08 (br-still-rain-bid25diz).
+[PASS] Isolated restore-test branch created from the backup: slim-smart-rls-test-fullstate-restore-2026-12-08 (br-polished-voice-bi0zgjj7).
+[PASS] All three branches are ready.
+[PASS] Both databases (slimsmart and slimsmart_test) and their public schema objects are present in backup and restore.
+
+ROW-LEVEL CONTENT VERIFICATION
+[PASS] Compared row counts and MD5 fingerprints of row_to_json data for 14 tables in each database across source, backup and restore.
+[PASS] All 14 table fingerprints match exactly across all three branches in slimsmart.
+[PASS] All 14 table fingerprints match exactly across all three branches in slimsmart_test.
+[PASS] No data drift detected after restore. The isolated test's synthetic rate-limit key was deleted after rate-limit testing so the final restored dataset matches the backup/source exactly.
+
+Table counts — slimsmart:
+app_state=1; app_users=3; organizations=2; organization_memberships=2; contacts=2; message_templates=12; messages=2; organization_settings=2; organization_subscriptions=2; payment_submissions=2; payment_decisions=1; login_rate_limits=0; platform_admins=2; schema_migrations=0.
+
+Table counts — slimsmart_test:
+app_state=1; app_users=3; organizations=3; organization_memberships=2; contacts=2; message_templates=10; messages=0; organization_settings=3; organization_subscriptions=3; payment_submissions=2; payment_decisions=2; login_rate_limits=1; platform_admins=2; schema_migrations=0.
+
+RESTORED-BRANCH SECURITY TESTS (slimsmart database)
+[PASS] Dedicated login role slimsmart_runtime created; rolcanlogin=true, rolbypassrls=false.
+[PASS] Runtime role owns 0 tenant tables; all tenant tables owned by slimsmart_app.
+[PASS] RLS enabled and FORCE ROW LEVEL SECURITY enabled for contacts, message_templates, messages, organization_memberships, organization_settings, organization_subscriptions and payment_submissions.
+[PASS] Tenant A sees only A rows; cross-tenant contacts/templates/messages SELECT counts all 0.
+[PASS] Tenant B sees only B rows; cross-tenant contacts/templates/messages SELECT counts all 0.
+[PASS] Cross-tenant INSERT rejected with SQLSTATE 42501.
+[PASS] Runtime role denied access to legacy app_state (SQLSTATE 42501).
+[PASS] Runtime role denied access to app_users.password_hash (SQLSTATE 42501).
+[PASS] Payment audit function returned approved BUSINESS payment, Rs. 10,000, actor RLS Verify Admin.
+[PASS] Self-approval blocked with SQLSTATE 42501.
+[PASS] Login rate limit: attempts 1 and 2 allowed, attempt 3 blocked at test threshold 2.
+
+BRANCH CLEANUP
+[BLOCKED BY NEON BRANCH HIERARCHY] The source test branch has the backup child; the backup has the restore-test child. Neon rejects deletion of a branch that still has children. Deleting the source requires deleting both exact child branches first, which would remove the retained branch backup and restore clone. No branches were deleted. The exact full-state backup and restored clone are retained pending the cleanup decision.
