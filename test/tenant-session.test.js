@@ -33,14 +33,25 @@ test('tenant session rejects tampering, wrong secret, expired and malformed clai
 test('session resolution rechecks active membership in PostgreSQL', async () => {
   const token = issueTenantSession(identity, secret, 1_000_000);
   const calls = [];
-  const pool = { async query(sql, params) {
-    calls.push({ sql, params });
-    return { rows: [{ user_id: identity.userId, name: 'Owner', username: 'owner_1', organization_id: identity.organizationId, role: 'owner' }] };
+  const pool = { async connect() {
+    return {
+      async query(sql, params) {
+        calls.push({ sql, params });
+        if (sql.includes('SELECT u.id AS user_id')) {
+          return { rows: [{ user_id: identity.userId, name: 'Owner', username: 'owner_1', organization_id: identity.organizationId, role: 'owner' }] };
+        }
+        return { rows: [] };
+      },
+      release() { calls.push({ sql: 'RELEASE' }); }
+    };
   }};
   const result = await resolveTenantSession(pool, token, secret, 1_000_001);
   assert.equal(result.organizationId, identity.organizationId);
   assert.equal(result.role, 'owner');
-  assert.deepEqual(calls[0].params, [identity.userId, identity.organizationId, 'owner']);
-  const disabledPool = { async query() { return { rows: [] }; } };
+  assert.equal(calls[0].sql, 'BEGIN');
+  assert.deepEqual(calls[1].params, [identity.organizationId, identity.userId]);
+  assert.deepEqual(calls[2].params, [identity.userId, identity.organizationId, 'owner']);
+  assert.equal(calls[3].sql, 'COMMIT');
+  const disabledPool = { async connect() { return { async query() { return { rows: [] }; }, release() {} }; } };
   assert.equal(await resolveTenantSession(disabledPool, token, secret, 1_000_001), null);
 });
