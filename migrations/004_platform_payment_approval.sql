@@ -95,7 +95,7 @@ BEGIN
     VALUES
       (payment_row.organization_id, payment_row.plan, 'active', NULL, decision_time,
        decision_time + INTERVAL '30 days', decision_time)
-    ON CONFLICT (organization_id) DO UPDATE
+    ON CONFLICT ON CONSTRAINT organization_subscriptions_pkey DO UPDATE
       SET plan = EXCLUDED.plan, status = 'active', activated_at = EXCLUDED.activated_at,
           expires_at = EXCLUDED.expires_at, updated_at = EXCLUDED.updated_at;
   END IF;
