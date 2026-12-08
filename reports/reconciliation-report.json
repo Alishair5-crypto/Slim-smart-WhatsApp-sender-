@@ -1,45 +1,94 @@
 {
-  "generatedAt": "2026-12-08T04:55:00Z",
-  "status": "PARTIAL_NOT_CUTOVER_READY",
+  "generatedAt": "2026-12-08T05:25:00Z",
+  "status": "RECONCILIATION_COMPLETE_WITH_UNRESOLVED_DIFFERENCES",
   "source": {
-    "branch": "slim-smart-backup-restore-source",
-    "id": "br-mute-mode-biunsf5a",
-    "legacy": "app_state.payload"
+    "branch": "slim-smart-rls-test-fullstate-restore-2026-12-08",
+    "legacy": "app_state.payload JSONB (id=1)",
+    "database": "slimsmart"
   },
   "target": {
-    "branch": "slim-smart-backup-restore-source",
+    "branch": "slim-smart-rls-test-fullstate-restore-2026-12-08",
+    "database": "slimsmart",
     "organizationId": "00000000-0000-4000-8000-000000000001"
   },
   "fieldChecks": {
-    "matched": 32,
-    "mismatched": 0,
-    "missing": 22,
-    "total": 54,
-    "scope": "legacy users and templates on the selected durable backup source",
-    "notes": [
-      "Direct SQL comparison confirmed the legacy user's Name and User fields match the relational app_users row.",
-      "Direct SQL comparison confirmed all 10 legacy templates match relational Name, Category and Template body fields.",
-      "CreatedAt and UpdatedAt are absent from legacy user/template JSON objects; target timestamps exist but cannot be reconciled to source values.",
-      "Legacy contacts, messages and payments arrays are empty on the selected durable backup-source branch, so those field sets have no legacy records to compare.",
-      "scripts/reconcile-legacy-fields.js adds a read-only field-level report generator for users, contacts, templates, messages, payments, settings and subscriptions. It has not yet been run end-to-end from a disposable Node environment."
-    ]
+    "matched": 38,
+    "mismatched": 7,
+    "missing": 23,
+    "total": 68,
+    "scope": "Tenant A legacy payload compared to Tenant A normalized rows, plus target-only tenant records"
+  },
+  "byEntity": {
+    "users": {
+      "matched": 2,
+      "mismatched": 0,
+      "missing": 2,
+      "details": "Name and User match. Legacy CreatedAt and UpdatedAt are absent."
+    },
+    "contacts": {
+      "matched": 0,
+      "mismatched": 1,
+      "missing": 0,
+      "details": "Legacy contacts array is empty; one Tenant A contact exists in target as an RLS verification fixture."
+    },
+    "templates": {
+      "matched": 30,
+      "mismatched": 1,
+      "missing": 20,
+      "details": "All 10 legacy templates match Name, Category and Template body. CreatedAt and UpdatedAt are absent in legacy. One additional Tenant A template is an RLS verification fixture."
+    },
+    "messages": {
+      "matched": 0,
+      "mismatched": 1,
+      "missing": 0,
+      "details": "Legacy messages array is empty; one prepared message exists in target as an RLS verification fixture."
+    },
+    "payments": {
+      "matched": 0,
+      "mismatched": 2,
+      "missing": 0,
+      "details": "Legacy payments array is empty; two payment submissions exist in target as payment approval and self-approval test fixtures."
+    },
+    "settings": {
+      "matched": 5,
+      "mismatched": 0,
+      "missing": 0,
+      "details": "Compared businessName, whatsappNumber, defaultMessage, autoReplyEnabled and autoReplyText; all match."
+    },
+    "subscription": {
+      "matched": 1,
+      "mismatched": 2,
+      "missing": 1,
+      "details": "trialStartedAt matches. Legacy plan=FREE/status=trial while target plan=BUSINESS/status=active after the approved payment test. Legacy UpdatedAt is absent."
+    }
   },
   "recordCounts": {
-    "organizations": 1,
-    "users": 1,
-    "memberships": 1,
-    "contacts": 0,
-    "templates": 10,
-    "messages": 0,
-    "paymentSubmissions": 0,
-    "paymentDecisions": 0
+    "legacy": {
+      "users": 1,
+      "contacts": 0,
+      "templates": 10,
+      "messages": 0,
+      "payments": 0
+    },
+    "targetTenantA": {
+      "users": 1,
+      "contacts": 1,
+      "templates": 11,
+      "messages": 1,
+      "paymentSubmissions": 2,
+      "paymentDecisions": 1
+    }
   },
-  "integrityVerified": false,
-  "blockers": [
-    "Current expiring RLS test branch contains Tenant B and the payment audit fixture; the durable backup source predates those records.",
-    "A fresh branch cannot be created directly from the expiring test branch until its expiry is removed. That persistent change requires explicit user agreement.",
-    "Legacy CreatedAt and UpdatedAt values are not present for the compared user/template records and cannot be reconstructed from defaults.",
-    "The app role slimsmart_app has BYPASSRLS=true and owns tenant tables; PostgreSQL RLS enforcement is not proven for the real runtime role."
+  "mismatchDisposition": [
+    "No test fixture was deleted to force a superficial match; extra target records are retained because they support the two-tenant isolation and payment-security evidence.",
+    "The subscription plan/status difference reflects the approved BUSINESS payment test. The legacy JSONB snapshot still records the earlier FREE trial state.",
+    "No CreatedAt or UpdatedAt values were fabricated. These fields are genuinely absent from the legacy user/template/subscription objects."
   ],
-  "nextAction": "Resolve the runtime role/RLS ownership model, obtain permission to remove the test branch expiry for a true full-state clone, then run the generated field report against that restored branch."
+  "integrityVerified": false,
+  "remediationRequired": [
+    "Decide whether the post-migration payment-approved relational subscription is authoritative and update/freeze the legacy snapshot accordingly, or restore the target subscription to the legacy FREE trial state. Do not overwrite without product-owner decision.",
+    "Treat test-only contact/template/message/payment records as explicit test fixtures, not production migration records; exclude them from migration parity scope or remove them only after retaining test evidence.",
+    "Preserve null/unavailable legacy timestamps as unavailable rather than manufacturing historical timestamps."
+  ],
+  "readOnly": true
 }
