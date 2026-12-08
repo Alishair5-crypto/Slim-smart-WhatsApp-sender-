@@ -74,3 +74,14 @@ and two-tenant isolation tests are separate required work before production use.
 
 **Do not run this migration against production until a verified backup and a reviewed
 cutover plan exist.**
+
+
+## Tenant isolation layer (next milestone)
+
+- `tenant-context.js` requires both a UUID organization ID and authenticated user ID.
+- `withOrganizationTransaction(pool, context, callback)` sets PostgreSQL transaction-local tenant identity using `set_config(..., true)`. The identity is cleared automatically when the transaction ends, avoiding pooled-connection context leakage.
+- `tenant-repository.js` provides tenant-scoped contact, template, message and payment operations.
+- `migrations/002_tenant_row_level_security.sql` enables row-level security and membership-checked policies on organization-owned tables.
+- Run unit tests with `npm test`.
+
+**Cutover gate:** These files are a tenant-isolation foundation, not a completed application cutover. Existing Express routes still use the legacy shared `db` object. Do not enable the RLS migration on the live database until the application routes have been switched to the tenant repository and the DB role, membership bootstrap and rollback path have been verified. A production deployment must not claim tenant isolation until two-organization integration tests pass.
