@@ -21,6 +21,17 @@ function karachiDate() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
 }
 
+function subscriptionAccess(subscription, now = Date.now()) {
+  if (!subscription) return { allowed: false, error: 'subscription_missing', limit: 0 };
+  const plan = String(subscription.plan || 'FREE').toUpperCase();
+  const start = subscription.trial_started_at ? new Date(subscription.trial_started_at).getTime() : now;
+  const daysLeft = Math.max(0, 3 - Math.floor((now - (Number.isFinite(start) ? start : now)) / 86400000));
+  const paidExpired = plan !== 'FREE' && subscription.expires_at && now > new Date(subscription.expires_at).getTime();
+  const trialExpired = plan === 'FREE' && daysLeft === 0;
+  const expired = subscription.status === 'expired' || !!paidExpired || trialExpired;
+  return { allowed: !expired, error: expired ? 'subscription_expired' : null, limit: plan === 'BUSINESS' ? Infinity : plan === 'PRO' ? 800 : 50, daysLeft };
+}
+
 function createTenantBusinessRouter({ pool, secret }) {
   if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
     throw new TypeError('A PostgreSQL pool is required for tenant business APIs.');
@@ -128,9 +139,12 @@ function createTenantBusinessRouter({ pool, secret }) {
     if (!body || body.length > 5000) return res.status(400).json({ error: 'Message must contain 1–5,000 characters.' });
     if (req.body?.optInConfirmed !== true) return res.status(403).json({ error: 'Marketing messages require explicit opt-in confirmation.' });
     try {
-      const contacts = await repository.listContacts(req.tenant, 1000);
-      const contact = contacts.find(x => x.phone === phone && x.consent === true);
+      const contact = await repository.findConsentedContactByPhone(req.tenant, phone);
       if (!contact) return res.status(403).json({ error: 'This number is not recorded as opted in for marketing.' });
+      const subscription = subscriptionAccess(await repository.getSubscription(req.tenant));
+      if (!subscription.allowed) return res.status(402).json({ error: 'Subscription expired. Renew your plan to continue.' });
+      const used = await repository.getDailyMessageCount(req.tenant, karachiDate());
+      if (subscription.limit !== Infinity && used >= subscription.limit) return res.status(429).json({ error: 'Daily message limit reached.' });
       const message = await repository.createMessage(req.tenant, {
         id: 'm-' + crypto.randomUUID(), contactId: contact.id,
         templateId: req.body?.templateId || null, phone, body, messageDate: karachiDate()
@@ -145,8 +159,13 @@ function createTenantBusinessRouter({ pool, secret }) {
 
   router.post('/messages/:id/confirm-opened', async (req, res) => {
     try {
-      const message = await repository.confirmMessage(req.tenant, req.params.id, karachiDate());
-      res.status(message ? 200 : 409).json(message ? { ok: true, message } : { error: 'Message not found or already confirmed.' });
+      const result = await repository.confirmMessage(req.tenant, req.params.id, karachiDate());
+      if (result.error === 'subscription_missing' || result.error === 'subscription_expired') {
+        return res.status(402).json({ error: 'Subscription is not active. Renew your plan to continue.' });
+      }
+      if (result.error === 'daily_limit') return res.status(429).json({ error: 'Daily message limit reached.' });
+      if (result.error) return res.status(409).json({ error: 'Message not found or already confirmed.' });
+      res.json({ ok: true, message: result.message });
     } catch (e) { console.error(e); res.status(503).json({ error: 'Message confirmation failed.' }); }
   });
 
