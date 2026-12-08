@@ -96,6 +96,17 @@ function createTenantBusinessRouter({ pool, secret }) {
 
   // Platform-admin access is checked inside SECURITY DEFINER SQL functions
   // against the authenticated user id in the transaction-local context.
+
+  router.get('/analytics', async (req, res) => {
+    try {
+      const since = new Date(Date.now() - 6 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+      res.json(await repository.analyticsSummary(req.tenant, karachiDate(), since));
+    } catch (error) {
+      console.error('Tenant analytics failed:', error.message);
+      res.status(503).json({ error: 'Analytics are temporarily unavailable.' });
+    }
+  });
+
   router.get('/platform-admin/payments', async (req, res) => {
     try {
       const payments = await repository.platformListPendingPayments(req.tenant);
@@ -320,6 +331,53 @@ function createTenantBusinessRouter({ pool, secret }) {
       });
       res.status(201).json({ ok: true, payment });
     } catch (e) { console.error(e); res.status(503).json({ error: 'Payment submission failed.' }); }
+  });
+
+
+  router.get('/users', ownerOrAdmin, async (req, res) => {
+    try {
+      const users = await repository.listUsers(req.tenant);
+      res.json({ users, limit: 3, plan: (await repository.getSubscription(req.tenant))?.plan || 'FREE' });
+    } catch (error) {
+      console.error('Tenant users lookup failed:', error.message);
+      res.status(503).json({ error: 'Workspace users are temporarily unavailable.' });
+    }
+  });
+
+  router.post('/users', ownerOrAdmin, async (req, res) => {
+    const name = String(req.body?.name || '').trim();
+    const username = String(req.body?.username || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    if (name.length < 1 || name.length > 100 || !/^[a-z0-9._-]{3,40}$/.test(username)) {
+      return res.status(400).json({ error: 'Enter a name (1–100 characters) and username (3–40 letters, numbers, dots, dashes or underscores).' });
+    }
+    if (password.length < 12 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+      return res.status(400).json({ error: 'Password must be 12+ characters with uppercase, lowercase and a number.' });
+    }
+    const salt = crypto.randomBytes(16).toString('hex');
+    const passwordHash = salt + ':' + crypto.scryptSync(password, salt, 64).toString('hex');
+    try {
+      const user = await repository.createUser(req.tenant, {
+        id: 'u-' + crypto.randomUUID(), name, username, passwordHash
+      });
+      res.status(201).json({ ok: true, user });
+    } catch (error) {
+      if (error.code === '23505') return res.status(409).json({ error: 'That username is already registered.' });
+      if (error.code === 'PLAN_REQUIRES_BUSINESS') return res.status(403).json({ error: 'The Business plan is required to add users.' });
+      if (error.code === 'USER_LIMIT_REACHED') return res.status(409).json({ error: 'Business plan allows a maximum of 3 active users.' });
+      console.error('Tenant user creation failed:', error.message);
+      res.status(503).json({ error: 'User could not be created.' });
+    }
+  });
+
+  router.delete('/users/:id', ownerOrAdmin, async (req, res) => {
+    try {
+      const removed = await repository.deleteUser(req.tenant, req.params.id);
+      res.status(removed ? 200 : 404).json(removed ? { ok: true } : { error: 'User not found or cannot be removed.' });
+    } catch (error) {
+      console.error('Tenant user removal failed:', error.message);
+      res.status(503).json({ error: 'User could not be removed.' });
+    }
   });
 
   router.use((error, _req, res, _next) => {
