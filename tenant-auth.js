@@ -90,15 +90,7 @@ async function createOrganizationAndOwner(pool, input) {
 async function findTenantLogin(pool, username) {
   const normalized = normalizeUsername(username);
   const { rows } = await pool.query(
-    `SELECT u.id, u.name, u.username, u.password_hash, u.active,
-            o.id AS organization_id, o.name AS organization_name,
-            m.role
-       FROM app_users u
-       JOIN organization_memberships m ON m.user_id = u.id
-       JOIN organizations o ON o.id = m.organization_id
-      WHERE LOWER(u.username) = $1 AND u.active = TRUE
-      ORDER BY m.created_at ASC
-      LIMIT 2`,
+    'SELECT * FROM app_find_login_memberships($1)',
     [normalized]
   );
   if (rows.length > 1) {
