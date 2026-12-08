@@ -31,6 +31,16 @@ function createTenantRepository(pool) {
       });
     },
 
+    findConsentedContactByPhone(context, phone) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          'SELECT id, phone, name, city, offer, consent FROM contacts WHERE organization_id = $1 AND phone = $2 AND consent = TRUE LIMIT 1',
+          [context.organizationId, phone]
+        );
+        return rows[0] || null;
+      });
+    },
+
     deleteContact(context, id) {
       return run(context, async client => {
         const { rowCount } = await client.query(
@@ -101,13 +111,34 @@ function createTenantRepository(pool) {
 
     confirmMessage(context, id, messageDate) {
       return run(context, async client => {
+        const subscription = await client.query(
+          'SELECT plan, status, trial_started_at, expires_at FROM organization_subscriptions WHERE organization_id = $1 FOR UPDATE',
+          [context.organizationId]
+        );
+        const current = subscription.rows[0];
+        if (!current) return { error: 'subscription_missing' };
+        const now = Date.now();
+        const plan = String(current.plan || 'FREE').toUpperCase();
+        const trialStart = current.trial_started_at ? new Date(current.trial_started_at).getTime() : now;
+        const trialDaysLeft = Math.max(0, 3 - Math.floor((now - trialStart) / 86400000));
+        const paidExpired = plan !== 'FREE' && current.expires_at && now > new Date(current.expires_at).getTime();
+        const trialExpired = plan === 'FREE' && trialDaysLeft === 0;
+        if (current.status === 'expired' || paidExpired || trialExpired) return { error: 'subscription_expired' };
+        const dailyLimit = plan === 'BUSINESS' ? Infinity : plan === 'PRO' ? 800 : 50;
+        if (dailyLimit !== Infinity) {
+          const usage = await client.query(
+            "SELECT COUNT(*)::int AS count FROM messages WHERE organization_id = $1 AND message_date = $2 AND status = 'opened'",
+            [context.organizationId, messageDate]
+          );
+          if (Number(usage.rows[0]?.count || 0) >= dailyLimit) return { error: 'daily_limit' };
+        }
         const { rows } = await client.query(
           `UPDATE messages SET status = 'opened', message_date = $3, confirmed_at = NOW()
            WHERE organization_id = $1 AND id = $2 AND status = 'prepared'
            RETURNING id, status, message_date, confirmed_at`,
           [context.organizationId, id, messageDate]
         );
-        return rows[0] || null;
+        return rows[0] ? { message: rows[0] } : { error: 'message_not_prepared' };
       });
     },
 
@@ -142,6 +173,16 @@ function createTenantRepository(pool) {
           [context.organizationId]
         );
         return rows[0] || null;
+      });
+    },
+
+    getDailyMessageCount(context, messageDate) {
+      return run(context, async client => {
+        const { rows } = await client.query(
+          "SELECT COUNT(*)::int AS count FROM messages WHERE organization_id = $1 AND message_date = $2 AND status = 'opened'",
+          [context.organizationId, messageDate]
+        );
+        return Number(rows[0]?.count || 0);
       });
     },
 
