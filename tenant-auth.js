@@ -98,9 +98,14 @@ async function findTenantLogin(pool, username) {
        JOIN organizations o ON o.id = m.organization_id
       WHERE LOWER(u.username) = $1 AND u.active = TRUE
       ORDER BY m.created_at ASC
-      LIMIT 1`,
+      LIMIT 2`,
     [normalized]
   );
+  if (rows.length > 1) {
+    const error = new Error('This account belongs to multiple workspaces. Workspace selection must be completed before login.');
+    error.status = 409;
+    throw error;
+  }
   return rows[0] || null;
 }
 
