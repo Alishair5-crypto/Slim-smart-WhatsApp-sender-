@@ -309,7 +309,7 @@ function createTenantBusinessRouter({ pool, secret }) {
     const plan = String(req.body?.plan || '').toUpperCase();
     if (!Object.prototype.hasOwnProperty.call(PLANS, plan)) return res.status(400).json({ error: 'Choose a valid paid plan.' });
     const screenshot = String(req.body?.screenshot || '');
-    if (screenshot.length > 2800000 || (screenshot && !/^data:image\/(png|jpeg|webp);base64,/.test(screenshot))) {
+    if (!screenshot || screenshot.length > 2800000 || !/^data:image\/(png|jpeg|webp);base64,/.test(screenshot)) {
       return res.status(400).json({ error: 'Upload a PNG/JPG/WEBP screenshot under 2 MB.' });
     }
     try {
