@@ -104,6 +104,7 @@ function createTenantBusinessRouter({ pool, secret }) {
         id: String(req.body?.id || 'tpl-' + crypto.randomUUID()),
         name, body, category
       });
+      if (!template) return res.status(409).json({ error: 'Template ID is already in use by another workspace.' });
       res.status(201).json({ ok: true, template });
     } catch (e) { console.error(e); res.status(503).json({ error: 'Template could not be saved.' }); }
   });
@@ -156,7 +157,7 @@ function createTenantBusinessRouter({ pool, secret }) {
     } catch (e) { console.error(e); res.status(503).json({ error: 'Settings are temporarily unavailable.' }); }
   });
 
-  router.put('/settings', async (req, res) => {
+  router.put('/settings', ownerOrAdmin, async (req, res) => {
     const patch = {};
     for (const key of ALLOWED_SETTINGS) if (req.body?.[key] !== undefined) patch[key] = req.body[key];
     if (patch.autoReplyEnabled === true) return res.status(400).json({ error: 'Auto-reply requires an official WhatsApp Business API and inbound webhook.' });
@@ -183,7 +184,7 @@ function createTenantBusinessRouter({ pool, secret }) {
     } catch (e) { console.error(e); res.status(503).json({ error: 'Subscription information is unavailable.' }); }
   });
 
-  router.post('/payments', async (req, res) => {
+  router.post('/payments', ownerOrAdmin, async (req, res) => {
     const plan = String(req.body?.plan || '').toUpperCase();
     if (!Object.prototype.hasOwnProperty.call(PLANS, plan)) return res.status(400).json({ error: 'Choose a valid paid plan.' });
     const screenshot = String(req.body?.screenshot || '');
