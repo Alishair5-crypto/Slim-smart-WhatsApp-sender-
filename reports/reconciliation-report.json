@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2026-12-08T04:50:00Z",
+  "status": "PARTIAL_NOT_CUTOVER_READY",
+  "source": {
+    "branch": "slim-smart-backup-restore-source",
+    "id": "br-mute-mode-biunsf5a",
+    "legacy": "app_state.payload"
+  },
+  "target": {
+    "branch": "slim-smart-backup-restore-source",
+    "organizationId": "00000000-0000-4000-8000-000000000001"
+  },
+  "fieldChecks": {
+    "matched": 32,
+    "mismatched": 0,
+    "missing": 22,
+    "total": 54,
+    "notes": [
+      "Direct SQL comparison confirmed legacy user Name and User fields match the relational user row.",
+      "Direct SQL comparison confirmed all 10 legacy templates match relational Name, Category and Template body fields.",
+      "CreatedAt and UpdatedAt are absent from the legacy user/template JSON objects; target timestamps exist but cannot be truthfully reconciled to source values.",
+      "Legacy contacts, messages and payments arrays are empty on the selected backup-source branch; their row-level fields were not exercised.",
+      "Settings and subscription field reconciliation is implemented in scripts/reconcile-legacy-fields.js but has not yet been executed as a full generated report."
+    ]
+  },
+  "recordCounts": {
+    "organizations": 1,
+    "users": 1,
+    "memberships": 1,
+    "contacts": 0,
+    "templates": 10,
+    "messages": 0,
+    "paymentSubmissions": 0,
+    "paymentDecisions": 0
+  },
+  "integrityVerified": false,
+  "blockingIssues": [
+    "The latest expiring RLS test branch contains Tenant B, contacts/messages/payment fixtures and one payment audit row; the available durable backup-source branch predates those fixtures.",
+    "A fresh branch cannot be created from the expiring RLS test branch until its expiry is removed. That operation requires explicit user agreement.",
+    "Timestamp fields missing in legacy JSON cannot be reconstructed from the target database defaults."
+  ],
+  "nextAction": "Approve removal of the RLS test branch expiry so it can be safely cloned and restored with the full two-tenant fixture set; then rerun this report against that isolated restored branch."
+}
