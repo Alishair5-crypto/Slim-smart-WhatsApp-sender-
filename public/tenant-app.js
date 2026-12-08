@@ -123,6 +123,7 @@ async function loadSubscription(){
     $('#planGrid').innerHTML=d.plans.map(x=>'<article class="plan-card '+(x.id==='PRO'?'featured':'')+'"><h3>'+esc(x.name)+'</h3><div class="price">Rs. '+Number(x.price).toLocaleString()+'<small>'+(x.price?'/ month':'')+'</small></div><p class="muted">'+esc(x.limit)+' WhatsApp handoffs</p><ul>'+(x.id==='BUSINESS'?'<li>Up to 3 workspace users</li><li>Auto-reply configuration (API integration required)</li>':'<li>Tenant-isolated workspace</li>')+'</ul><button class="btn '+(x.id==='PRO'?'primary':'outline')+' wide" data-plan="'+x.id+'">'+(x.id===p.plan?'Current Plan':'Choose '+x.name)+'</button></article>').join('');
     $('#paymentHistory').innerHTML=d.payments.length?d.payments.map(x=>'<div class="user-row"><span>'+esc(x.plan)+' · Rs. '+Number(x.amount_pkr).toLocaleString()+'<small>'+esc(x.status)+'</small></span></div>').join(''):'No payment requests yet.';
     $('#adminPayments').classList.add('hidden');$('#adminActivate').classList.add('hidden');
+    loadAdminPayments();
   }catch(e){toast(e.message)}
 }
 $('#planGrid').onclick=e=>{const b=e.target.closest('[data-plan]');if(b&&b.dataset.plan!=='FREE')$('#paymentPlan').value=b.dataset.plan};
@@ -137,12 +138,15 @@ async function loadAdminPayments(){
 $('#pendingPayments').onclick=async e=>{const b=e.target.closest('[data-decision]');if(!b)return;const decision=b.dataset.decision,reason=decision==='rejected'?prompt('Enter rejection reason (required):'):'';if(decision==='rejected'&&!reason?.trim())return;if(!confirm('Confirm '+decision+'?'))return;try{await api('/api/tenant/v1/platform-admin/payments/'+encodeURIComponent(b.dataset.payment)+'/decision','POST',{decision,reason});toast('Payment '+decision);loadAdminPayments()}catch(error){toast(error.message)}};
 async function loadSettings(){
   try{
-    const [settings,userData]=await Promise.all([api('/api/settings'),api('/api/users')]);
+    const settings=await api('/api/settings');
     $('#businessName').value=settings.businessName||'';$('#businessPhone').value=settings.whatsappNumber||'';$('#defaultMessage').value=settings.defaultMessage||'';$('#autoReplyToggle').checked=!!settings.autoReplyEnabled;$('#autoReplyText').value=settings.autoReplyText||'';
+  }catch(error){toast(error.message);return}
+  try{
+    const userData=await api('/api/users');
     $('#userList').innerHTML=userData.users.map(u=>'<div class="user-row"><span><b>'+esc(u.name)+'</b><small>'+esc(u.username)+' · '+esc(u.role)+'</small></span>'+(u.role==='user'?'<button class="copy-btn" data-remove="'+esc(u.id)+'">Remove</button>':'')).join('');
     $('#userLimitNote').textContent=userData.users.length+'/3 users active · Business plan limit.';$('#userForm').classList.toggle('hidden',userData.plan!=='BUSINESS'||!['owner','admin'].includes(me.role));
-    $('#refCode').textContent='Referral tracking not enabled';$('#refCount').textContent='0 tracked referrals';$('#copyReferral').disabled=true;
-  }catch(error){if(error.status===403){$('#userForm').classList.add('hidden');$('#userList').textContent='Only workspace owners and admins can manage users.'}else toast(error.message)}
+  }catch(error){$('#userForm').classList.add('hidden');$('#userList').textContent=error.status===403?'Only workspace owners and admins can manage users.':error.message}
+  $('#refCode').textContent='Referral tracking not enabled';$('#refCount').textContent='0 tracked referrals';$('#copyReferral').disabled=true;
 }
 $('#settingsForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/settings','PUT',{businessName:$('#businessName').value,whatsappNumber:$('#businessPhone').value,defaultMessage:$('#defaultMessage').value,autoReplyEnabled:$('#autoReplyToggle').checked,autoReplyText:$('#autoReplyText').value});toast('Settings saved')}catch(error){toast(error.message)}};
 $('#userForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/users','POST',{name:$('#newUserName').value,username:$('#newUsername').value,password:$('#newUserPassword').value});e.target.reset();loadSettings();toast('Workspace user added')}catch(error){toast(error.message)}};
