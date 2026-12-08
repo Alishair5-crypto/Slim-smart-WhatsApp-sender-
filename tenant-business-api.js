@@ -328,4 +328,4 @@ function createTenantBusinessRouter({ pool, secret }) {
   return router;
 }
 
-module.exports = { createTenantBusinessRouter, normalizePhone };
+module.exports = { createTenantBusinessRouter, normalizePhone, subscriptionAccess };
