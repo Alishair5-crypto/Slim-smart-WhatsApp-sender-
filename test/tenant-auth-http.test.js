@@ -23,14 +23,14 @@ function response() {
 function poolFor(rows = [account]) {
   return {
     async query(sql, params) {
-      if (sql.includes('FROM app_users u') && sql.includes('organization_memberships')) {
-        return { rows };
-      }
       if (sql.includes('SELECT u.id AS user_id')) {
         return { rows: rows.map(x => ({
           user_id: x.id, name: x.name, username: x.username,
           organization_id: x.organization_id, role: x.role
         })) };
+      }
+      if (sql.includes('FROM app_users u') && sql.includes('organization_memberships')) {
+        return { rows };
       }
       throw new Error('Unexpected SQL in test');
     }
