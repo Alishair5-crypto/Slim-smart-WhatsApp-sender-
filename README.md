@@ -156,3 +156,43 @@ GitHub Actions now runs `npm test` on branch pushes and pull requests. A passing
 ### Milestone 10 verification update
 
 GitHub Actions Node test workflow completed successfully on the milestone branch: **21 tests passed, 0 failed**. These are automated unit/contract tests using controlled PostgreSQL pool stubs. A real Neon/PostgreSQL two-organization RLS test has not yet been run.
+
+
+## Milestone 11 — PostgreSQL verification and legacy reconciliation tooling
+
+### Real two-tenant RLS integration suite
+
+The opt-in integration suite is `test/postgres-rls.integration.test.js`. It applies migrations 001–003 only to an explicitly named disposable database and checks:
+- the runtime role is not SUPERUSER and does not have BYPASSRLS;
+- the runtime role does not own tenant tables;
+- tenant A and tenant B can only read their own contact rows;
+- cross-tenant INSERT is rejected and cross-tenant UPDATE/DELETE affect zero rows;
+- the bounded login bootstrap function returns the intended workspace;
+- revoking membership removes row visibility immediately.
+
+It is skipped by default. To run it, provide:
+- `TEST_DATABASE_URL`: disposable database URL; its database name must include `test`, `sandbox`, or `ci`;
+- `TEST_DATABASE_RUNTIME_ROLE`: an existing least-privilege role, not a table owner, SUPERUSER, or BYPASSRLS role;
+- `TEST_DATABASE_CONFIRM=I_UNDERSTAND_THIS_IS_A_DISPOSABLE_TEST_DATABASE`.
+
+The test refuses the known production Neon project host and refuses a URL equal to `DATABASE_URL`. The migration/test suite creates schema objects and grants test-role privileges, so do not point it at a customer or production database. The database administrator used by `TEST_DATABASE_URL` must be able to apply migrations and `SET ROLE` to the test runtime role.
+
+### Legacy data reconciliation
+
+After the legacy-copy migration has been run on the same disposable test database, run:
+
+```bash
+npm run db:reconcile:legacy
+```
+
+This read-only report compares legacy JSON array counts with relational counts for users, contacts, templates, messages and payments, and checks the organization/settings/subscription rows. It refuses the known production Neon project and requires the same explicit test-database confirmation.
+
+Count parity is only a first reconciliation gate. It does not prove field-level equality, attachment integrity, password compatibility, audit completeness, or successful backup/restore. Those checks remain required before cutover.
+
+### Remaining cutover gates
+
+- Real PostgreSQL RLS suite must pass on a disposable test database using the same privilege model intended for runtime.
+- Field-level legacy reconciliation, backup/restore rehearsal and rollback rehearsal remain required.
+- Dashboard browser routes must be switched to tenant APIs and verified end-to-end.
+- Tenant payment approval needs a separate platform-admin authorization boundary and an immutable approval/rejection audit trail; workspace owners must not be able to approve their own payment submissions.
+- Do not enable `TENANT_AUTH_ENABLED` for customer traffic or run migrations against the live Neon database until all gates are reviewed and explicitly authorized.
