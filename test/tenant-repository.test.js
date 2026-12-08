@@ -7,7 +7,7 @@ const { createTenantRepository } = require('../tenant-repository');
 const orgA = '00000000-0000-4000-8000-000000000001';
 const orgB = '00000000-0000-4000-8000-000000000002';
 
-function createPool() {
+function createPool({ usageCount = 0 } = {}) {
   const calls = [];
   const client = {
     async query(sql, params = []) {
@@ -21,6 +21,9 @@ function createPool() {
       if (sql.includes('INSERT INTO messages')) {
         return { rows: [{ id: params[0], phone: params[4], body: params[5], status: 'prepared' }] };
       }
+      if (sql.includes('SELECT plan, status, trial_started_at')) return { rows: [{ plan: 'FREE', status: 'trial', trial_started_at: new Date(), expires_at: null }] };
+      if (sql.includes('COUNT(*)::int AS count')) return { rows: [{ count: usageCount }] };
+      if (sql.includes('UPDATE messages SET status')) return { rows: [{ id: params[1], status: 'opened', message_date: params[2] }] };
       if (sql.includes('DELETE FROM contacts')) return { rowCount: 1, rows: [] };
       return { rows: [], rowCount: 0 };
     },
@@ -72,4 +75,28 @@ test('cross-tenant delete cannot target another organization row', async () => {
   await repository.deleteContact({ organizationId: orgA, userId: 'user-a' }, 'foreign-contact');
   const deletion = calls.find(x => x.sql.includes('DELETE FROM contacts'));
   assert.deepEqual(deletion.params, [orgA, 'foreign-contact']);
+});
+
+
+test('message confirmation locks subscription and enforces daily quota', async () => {
+  const { pool, calls } = createPool({ usageCount: 0 });
+  const repository = createTenantRepository(pool);
+  const result = await repository.confirmMessage(
+    { organizationId: orgA, userId: 'user-a' }, 'm-1', '2026-12-08'
+  );
+  assert.equal(result.message.status, 'opened');
+  const lock = calls.find(x => x.sql.includes('organization_subscriptions') && x.sql.includes('FOR UPDATE'));
+  assert.deepEqual(lock.params, [orgA]);
+  const count = calls.find(x => x.sql.includes('COUNT(*)::int'));
+  assert.deepEqual(count.params, [orgA, '2026-12-08']);
+});
+
+test('message confirmation refuses confirmation when daily quota is exhausted', async () => {
+  const { pool, calls } = createPool({ usageCount: 50 });
+  const repository = createTenantRepository(pool);
+  const result = await repository.confirmMessage(
+    { organizationId: orgA, userId: 'user-a' }, 'm-2', '2026-12-08'
+  );
+  assert.equal(result.error, 'daily_limit');
+  assert.equal(calls.some(x => x.sql.includes('UPDATE messages SET status')), false);
 });
