@@ -85,3 +85,13 @@ cutover plan exist.**
 - Run unit tests with `npm test`.
 
 **Cutover gate:** These files are a tenant-isolation foundation, not a completed application cutover. Existing Express routes still use the legacy shared `db` object. Do not enable the RLS migration on the live database until the application routes have been switched to the tenant repository and the DB role, membership bootstrap and rollback path have been verified. A production deployment must not claim tenant isolation until two-organization integration tests pass.
+
+
+## Tenant authentication bootstrap milestone
+
+- `tenant-auth.js` creates an organization, owner account, owner membership, organization settings and free-trial subscription in one PostgreSQL transaction.
+- Username and organization-name validation happens before database writes; all SQL values are parameterized.
+- A failed bootstrap rolls back the entire transaction. A login lookup joins the user to an organization membership and returns the organization context required for a tenant session.
+- Unit tests cover atomic creation, rollback/release, and parameterized username lookup.
+
+**Cutover status:** this is the authentication/bootstrap service layer only. Existing Express login and business API routes still use the legacy shared `app_state` model. The new service is not wired into the active login UI, tenant sessions, or CRUD routes. No Neon migration, RLS activation, production deployment, or customer-data change is performed by this milestone. Do not enable customer signup or claim tenant isolation until session issuance, organization selection, tenant-scoped route conversion, and two-organization integration tests are complete.
