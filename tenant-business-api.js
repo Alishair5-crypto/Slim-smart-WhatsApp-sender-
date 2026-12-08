@@ -113,7 +113,7 @@ function createTenantBusinessRouter({ pool, secret }) {
     try {
       const screenshot = await repository.platformPaymentScreenshot(req.tenant, req.params.id);
       if (!screenshot) return res.status(404).json({ error: 'Payment screenshot not found.' });
-      const match = screenshot.match(/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+      const match = screenshot.match(/^data:(image[/](?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
       if (!match || Buffer.from(match[2], 'base64').length > 2 * 1024 * 1024) {
         return res.status(422).json({ error: 'Stored payment screenshot is invalid.' });
       }
