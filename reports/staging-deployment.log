@@ -1,12 +1,15 @@
-SLIM SMART WHATSAPP SENDER — STAGING / ROLLBACK REHEARSAL
+SLIM SMART WHATSAPP SENDER — STAGING DEPLOYMENT
 Date: 2026-12-08
-Vercel project: prj_hEaC9LVANYu9wvd3wYdN2ufbibr4
-Team: team_Z4wKaBFy1CEkxPwQsEIicf7V (Hobby)
+Vercel project: slim-smart-staging (prj_M1uZUnq72y0G7tFdDZoXNstqNrGn)
+Git branch: milestone/reconciliation-backup
+Reserved domain: https://slim-smart-staging.vercel.app
 
-[CHECK] Existing custom environments: none.
-[CHECK] Dedicated staging target: not configured.
-[HOLD] No Preview deployment was relabelled as staging.
-[HOLD] TENANT_AUTH_ENABLED was not enabled in Preview or Production.
-[HOLD] PR #12 remains open and unmerged; production remains unchanged.
-[NOT RUN] Deploy -> rollback -> verify rehearsal. Dedicated staging and staging-scoped environment variables are prerequisites.
-[SAFETY] No production alias promotion or rollback command was issued.
+[PASS] Dedicated Vercel project exists; SSO protection enabled.
+[PASS] Staging-only TENANT_AUTH_ENABLED=true configured.
+[PASS] Staging-only DATABASE_URL configured for isolated restore branch using slimsmart_runtime (NOBYPASSRLS).
+[PASS] Dedicated sensitive SESSION_SECRET configured.
+[BLOCKED] Vercel deployment API returned HTTP 402 api-deployments-free-per-day: daily free deployment quota exceeded (100/day). Vercel advised retry after 86,400 seconds.
+[NOT DEPLOYED] Reserved domain has no deployment attached; it is not a live staging URL.
+[NOT RUN] Browser E2E and rollback rehearsal require a successful deployment.
+[SAFETY] Preview and Production feature flags remain unchanged. No production deployment or alias promotion.
+[MANUAL ACTION] When quota resets, deploy the milestone branch from Vercel Dashboard or retry deployment API. Keep the target project slim-smart-staging and verify environment variables before deploy.
