@@ -8,7 +8,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "db:migrate:legacy": "node scripts/migrate-legacy-state.js",
-    "test": "node --test"
+    "test": "node --test",
+    "db:reconcile:legacy": "node scripts/reconcile-legacy-state.js"
   },
   "engines": {
     "node": ">=18"
