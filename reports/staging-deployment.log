@@ -6,7 +6,7 @@ Reserved domain: https://slim-smart-staging.vercel.app
 
 [PASS] Dedicated Vercel project exists; SSO protection enabled.
 [PASS] Staging-only TENANT_AUTH_ENABLED=true configured.
-[PASS] Staging-only DATABASE_URL configured for isolated restore branch using slimsmart_runtime (NOBYPASSRLS).
+[PASS] Staging-only DATABASE_URL configured for the exact full-state restore branch br-polished-voice-bi0zgjj7, database slimsmart, using slimsmart_runtime (NOBYPASSRLS).
 [PASS] Dedicated sensitive SESSION_SECRET configured.
 [BLOCKED] Vercel deployment API returned HTTP 402 api-deployments-free-per-day: daily free deployment quota exceeded (100/day). Vercel advised retry after 86,400 seconds.
 [NOT DEPLOYED] Reserved domain has no deployment attached; it is not a live staging URL.
