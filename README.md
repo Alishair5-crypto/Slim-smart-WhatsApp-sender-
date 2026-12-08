@@ -95,3 +95,15 @@ cutover plan exist.**
 - Unit tests cover atomic creation, rollback/release, and parameterized username lookup.
 
 **Cutover status:** this is the authentication/bootstrap service layer only. Existing Express login and business API routes still use the legacy shared `app_state` model. The new service is not wired into the active login UI, tenant sessions, or CRUD routes. No Neon migration, RLS activation, production deployment, or customer-data change is performed by this milestone. Do not enable customer signup or claim tenant isolation until session issuance, organization selection, tenant-scoped route conversion, and two-organization integration tests are complete.
+
+
+## Tenant session security milestone
+
+- Added HMAC-signed tenant-bound session tokens containing user ID, organization ID, role, issue time and expiry.
+- Token verification uses constant-time signature comparison and rejects malformed, tampered, expired, oversized, or invalid-role sessions.
+- Added PostgreSQL membership revalidation on session resolution so disabled users and removed memberships are denied even if a signed cookie has not expired.
+- Corrected whitespace normalization for business and owner names.
+- Added unit coverage for signature verification, tampering, expiry, invalid claims, and membership revalidation.
+- Public architecture references and adoption decisions are documented in `docs/OPEN_SOURCE_REFERENCES.md`.
+
+**Cutover boundary:** the tenant session helper is not yet wired into the live Express `auth` middleware or browser login. Existing business routes still use the legacy shared `app_state` model. No production database migration or RLS activation was performed. The session helper's tests use a controlled PostgreSQL-pool stub; a real Neon/PostgreSQL integration test is still required.
