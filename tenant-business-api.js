@@ -151,11 +151,13 @@ function createTenantBusinessRouter({ pool, secret }) {
     } catch (error) {
       const status = error.code === '42501' ? 403
         : error.code === 'P0002' ? 404
-        : error.code === '55000' ? 409 : 503;
+        : error.code === '55000' ? 409
+        : error.code === '22023' ? 400 : 503;
       res.status(status).json({
         error: error.code === '42501' ? 'Platform-admin permission required. Self-approval is prohibited.'
           : error.code === 'P0002' ? 'Payment not found.'
           : error.code === '55000' ? 'This payment has already been decided.'
+          : error.code === '22023' ? 'Payment proof or a valid rejection reason is required.'
           : 'Payment decision could not be saved.'
       });
     }
