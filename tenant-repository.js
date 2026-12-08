@@ -56,8 +56,9 @@ function createTenantRepository(pool) {
         const { rows } = await client.query(
           `INSERT INTO message_templates (id, organization_id, name, category, body)
            VALUES ($1,$2,$3,$4,$5)
-           ON CONFLICT (organization_id, id) DO UPDATE
+           ON CONFLICT (id) DO UPDATE
              SET name = EXCLUDED.name, category = EXCLUDED.category, body = EXCLUDED.body
+           WHERE message_templates.organization_id = EXCLUDED.organization_id
            RETURNING id, name, category, body, created_at`,
           [template.id, context.organizationId, template.name, template.category || 'Promo', template.body]
         );
