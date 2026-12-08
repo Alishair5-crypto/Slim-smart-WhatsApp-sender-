@@ -1,0 +1,12 @@
+SLIM SMART WHATSAPP SENDER — STAGING / ROLLBACK REHEARSAL
+Date: 2026-12-08
+Vercel project: prj_hEaC9LVANYu9wvd3wYdN2ufbibr4
+Team: team_Z4wKaBFy1CEkxPwQsEIicf7V (Hobby)
+
+[CHECK] Existing custom environments: none.
+[CHECK] Dedicated staging deployment target: unavailable in current project configuration.
+[HOLD] No Preview deployment was relabelled as staging.
+[HOLD] TENANT_AUTH_ENABLED was not enabled in Preview or Production.
+[HOLD] PR #12 remains open and unmerged; production remains unchanged.
+[NOT RUN] Deploy -> rollback -> verify rehearsal. A dedicated staging target and staging-scoped environment variables are prerequisites.
+[SAFETY] No production alias promotion or rollback command was issued.
