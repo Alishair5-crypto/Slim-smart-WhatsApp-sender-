@@ -1,0 +1,15 @@
+SLIM SMART WHATSAPP SENDER — BACKUP / RESTORE VERIFICATION
+Date: 2026-12-08
+Project: cold-snow-88686129 (slim-smart-whatsapp)
+
+[PASS] Existing backup source branch found: br-mute-mode-biunsf5a (slim-smart-backup-restore-source).
+[PASS] Fresh isolated backup clone created: br-wild-unit-bi0q6wbm (slim-smart-fresh-backup-2026-12-08).
+[PASS] Separate isolated restore-test clone created: br-restless-shape-bihloiau (slim-smart-restored-isolated-2026-12-08).
+[PASS] Restored clone is queryable and contains app_state, tenant schema, RLS policies, payment approval functions and login rate-limit functions.
+[PASS] Restored clone matches the selected durable backup source counts: 1 organization, 1 membership, 10 templates, 0 contacts, 0 messages, 0 payments, 0 payment-decision audit rows.
+[PASS] PostgreSQL login rate limiter exercised on restored clone: attempts 1 and 2 allowed; attempt 3 blocked with allowed=false for a 2-attempt threshold.
+
+[BLOCKED] Full two-tenant restore parity is not proven. The current expiring RLS test branch br-little-wave-bihl0d55 contains Tenant A + Tenant B, two contacts, two messages, two payment submissions and one payment_decisions audit row. The durable backup source predates Tenant B and the audit fixture.
+[BLOCKED] Neon rejected snapshot creation from the expiring child branch and rejected child-branch creation while its expiry is set. Removing the expiry is a persistent change and requires explicit user agreement; it was not changed.
+[NOT RUN] Tenant A/B isolation after restore; payment audit preservation from the current RLS test branch; browser sign-in/session expiry; Business three-user limit; payment approve/reject/self-approval against restored full fixture.
+[SAFETY] No production database or production deployment was changed.
