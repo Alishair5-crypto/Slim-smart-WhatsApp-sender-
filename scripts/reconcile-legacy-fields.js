@@ -95,6 +95,7 @@ async function main() {
     ]));
     checks.push(...reconcileRows('templates', legacy.templates, templates.rows, 'id', [
       { name:'Name', source:x=>x.name, target:x=>x.name },
+      { name:'Category', source:x=>x.category, target:x=>x.category },
       { name:'Template', source:x=>x.body, target:x=>x.body },
       { name:'CreatedAt', source:x=>x.createdAt, target:x=>x.created_at, normalize:iso },
       { name:'UpdatedAt', source:x=>x.updatedAt, target:x=>x.updated_at, normalize:iso }
