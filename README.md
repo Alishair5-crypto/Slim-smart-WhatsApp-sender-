@@ -122,3 +122,32 @@ cutover plan exist.**
 The routes are disabled unless `TENANT_AUTH_ENABLED=true` is set. They are deliberately separate from the existing legacy login and do not grant access to the current legacy business API routes. Do not enable the flag for customer traffic yet: the existing dashboard, contacts, templates, messages, payments, subscriptions and user-management APIs still read/write the shared `app_state` JSONB object.
 
 The tenant relational migration must be applied to a dedicated test database first. Existing users must be migrated and reconciled, workspace selection must be implemented for multi-organization accounts, and tenant-scoped business APIs plus real two-tenant PostgreSQL/RLS tests must be completed before any production authentication cutover. No live Neon migration, production data change, or production deployment is performed by this milestone.
+
+
+## Tenant-aware business API milestone
+
+The additive API router is implemented in `tenant-business-api.js` and mounted under `/api/tenant/v1` only when `TENANT_AUTH_ENABLED=true`.
+
+Available tenant endpoints:
+- `GET/POST /contacts`, `DELETE /contacts/:id`
+- `GET/POST /templates`, `DELETE /templates/:id`
+- `GET /messages`, `POST /messages/prepare`, `POST /messages/:id/confirm-opened`
+- `GET/PUT /settings`
+- `GET /subscription`, `POST /payments`
+
+Every request requires the tenant session cookie. Organization identity comes only from the verified session; clients cannot choose an organization ID. Repository operations use a PostgreSQL transaction and transaction-local `app.organization_id` / `app.user_id` values. Mutations require a same-origin JSON request. Settings and payment submissions require owner/admin membership. Marketing message preparation requires a consented contact and retains the manual WhatsApp Send boundary.
+
+### Required database migration order
+
+On a dedicated disposable/test database, apply these files in order:
+1. `migrations/001_tenant_schema.sql`
+2. `migrations/002_tenant_row_level_security.sql`
+3. `migrations/003_tenant_auth_bootstrap_function.sql`
+
+Migration 003 provides the controlled SECURITY DEFINER login lookup needed because membership RLS otherwise blocks a pre-session login query. Session revalidation now sets transaction-local tenant context before reading membership rows. Review the function owner and database grants for your deployment's actual database role before applying.
+
+### Cutover boundary
+
+The new API is additive and feature-flagged. Existing dashboard endpoints and UI still use the legacy shared `app_state` object; the browser UI has not been switched to these new routes. The tenant feature flag is not enabled in Vercel. Do not apply the migrations to the live Neon database, enable the feature flag, or treat the application as production multi-tenant until a dedicated PostgreSQL test database has run all migrations and passed two-organization RLS integration tests, and legacy data has been reconciled into organizations.
+
+GitHub Actions now runs `npm test` on branch pushes and pull requests. A passing CI run is required before merge. The test suite uses controlled pool stubs; it does not replace a real PostgreSQL isolation test.
