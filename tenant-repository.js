@@ -276,11 +276,17 @@ function createTenantRepository(pool) {
           const error = new Error('Business plan allows up to ' + userLimit + ' active users.');
           error.code = 'USER_LIMIT_REACHED'; throw error;
         }
-        const { rows } = await client.query(
-          'SELECT * FROM public.app_add_tenant_user($1,$2,$3,$4,$5)',
-          [context.organizationId,user.id,user.name,user.username,user.passwordHash]
-        );
-        return rows[0] || null;
+        try {
+          const { rows } = await client.query(
+            'SELECT * FROM public.app_add_tenant_user($1,$2,$3,$4,$5)',
+            [context.organizationId,user.id,user.name,user.username,user.passwordHash]
+          );
+          return rows[0] || null;
+        } catch (error) {
+          if (error.code === 'P0001' && error.message.includes('PLAN_REQUIRES_BUSINESS')) error.code = 'PLAN_REQUIRES_BUSINESS';
+          if (error.code === 'P0001' && error.message.includes('USER_LIMIT_REACHED')) error.code = 'USER_LIMIT_REACHED';
+          throw error;
+        }
       });
     },
 
