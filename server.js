@@ -4,6 +4,7 @@ const {Pool}=require('pg');
 const app=express();app.disable('x-powered-by');app.set('trust proxy',1);app.use(express.json({limit:'4mb'}));app.use(express.static(path.join(__dirname,'public'),{index:false}));
 const hosted=!!process.env.VERCEL,FILE=hosted?'/tmp/slim-smart-data.json':path.join(__dirname,'data.json');
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:1,idleTimeoutMillis:10000,connectionTimeoutMillis:15000}):null;
+const tenantAuthEnabled=process.env.TENANT_AUTH_ENABLED==='true';
 
 const seedTemplates=[
 ['promo','Promo','Promo','Assalam-o-Alaikum {{name}}! Hamari latest promotion: {{offer}}'],
@@ -29,7 +30,6 @@ const ready=(async()=>{if(!pool)throw new Error('DATABASE_URL is not configured'
 if(hosted&&(!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32))throw new Error('SESSION_SECRET must be configured with at least 32 characters');
 const secret=process.env.SESSION_SECRET||'local-development-only-session-secret-change-me';
 const {createTenantAuthHandlers}=require('./tenant-auth-http');
-const tenantAuthEnabled=process.env.TENANT_AUTH_ENABLED==='true';
 if(tenantAuthEnabled&&!pool)throw new Error('DATABASE_URL is required when TENANT_AUTH_ENABLED=true');
 const tenantAuth=tenantAuthEnabled?createTenantAuthHandlers({pool,secret,verifyPassword:check,secureCookies:hosted}):null;
 const {createTenantBusinessRouter}=require('./tenant-business-api');
