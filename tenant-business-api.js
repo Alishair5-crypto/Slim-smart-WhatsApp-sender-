@@ -22,14 +22,21 @@ function karachiDate() {
 }
 
 function subscriptionAccess(subscription, now = Date.now()) {
-  if (!subscription) return { allowed: false, error: 'subscription_missing', limit: 0 };
+  if (!subscription) return { allowed: false, error: 'subscription_missing', limit: 0, maxUsers: 0 };
   const plan = String(subscription.plan || 'FREE').toUpperCase();
   const start = subscription.trial_started_at ? new Date(subscription.trial_started_at).getTime() : now;
   const daysLeft = Math.max(0, 3 - Math.floor((now - (Number.isFinite(start) ? start : now)) / 86400000));
   const paidExpired = plan !== 'FREE' && subscription.expires_at && now > new Date(subscription.expires_at).getTime();
   const trialExpired = plan === 'FREE' && daysLeft === 0;
-  const expired = subscription.status === 'expired' || !!paidExpired || trialExpired;
-  return { allowed: !expired, error: expired ? 'subscription_expired' : null, limit: plan === 'BUSINESS' ? Infinity : plan === 'PRO' ? 800 : 50, daysLeft };
+  const status = String(subscription.status || '').toLowerCase();
+  const inactiveStatus = !['active', 'trial'].includes(status);
+  const entitlementInactive = subscription.entitlement_active === false;
+  const expired = status === 'expired' || inactiveStatus || entitlementInactive || !!paidExpired || trialExpired;
+  const limit = subscription.daily_message_limit == null
+    ? (plan === 'BUSINESS' ? Infinity : plan === 'PRO' ? 800 : 50)
+    : Number(subscription.daily_message_limit);
+  const maxUsers = Number(subscription.max_active_users || (plan === 'BUSINESS' ? 3 : 1));
+  return { allowed: !expired, error: expired ? 'subscription_expired' : null, limit, maxUsers, daysLeft };
 }
 
 function createTenantBusinessRouter({ pool, secret }) {
@@ -337,7 +344,9 @@ function createTenantBusinessRouter({ pool, secret }) {
   router.get('/users', ownerOrAdmin, async (req, res) => {
     try {
       const users = await repository.listUsers(req.tenant);
-      res.json({ users, limit: 3, plan: (await repository.getSubscription(req.tenant))?.plan || 'FREE' });
+      const subscription = await repository.getSubscription(req.tenant);
+      const access = subscriptionAccess(subscription);
+      res.json({ users, limit: access.maxUsers, plan: subscription?.plan || 'FREE', active: access.allowed });
     } catch (error) {
       console.error('Tenant users lookup failed:', error.message);
       res.status(503).json({ error: 'Workspace users are temporarily unavailable.' });
