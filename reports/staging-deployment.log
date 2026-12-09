@@ -1,15 +1,20 @@
-SLIM SMART WHATSAPP SENDER — STAGING DEPLOYMENT
-Date: 2026-12-08
+SLIM SMART WHATSAPP SENDER — DEDICATED STAGING DEPLOYMENT
+Updated: 2026-12-09
 Vercel project: slim-smart-staging (prj_M1uZUnq72y0G7tFdDZoXNstqNrGn)
-Git branch: milestone/reconciliation-backup
-Reserved domain: https://slim-smart-staging.vercel.app
+GitHub branch: milestone/reconciliation-backup
+Commit: 891c8ba46f3698ddecca87df838011a7dab09c45
+Deployment ID: dpl_982hZA137mSvMubuqQBARRvx3Kjf
+Staging URL: https://slim-smart-staging.vercel.app
 
-[PASS] Dedicated Vercel project exists; SSO protection enabled.
-[PASS] Staging-only TENANT_AUTH_ENABLED=true configured.
-[PASS] Staging-only DATABASE_URL configured for the exact full-state restore branch br-polished-voice-bi0zgjj7, database slimsmart, using slimsmart_runtime (NOBYPASSRLS).
-[PASS] Dedicated sensitive SESSION_SECRET configured.
-[BLOCKED] Vercel deployment API returned HTTP 402 api-deployments-free-per-day: daily free deployment quota exceeded (100/day). Vercel advised retry after 86,400 seconds.
-[NOT DEPLOYED] Reserved domain has no deployment attached; it is not a live staging URL.
-[NOT RUN] Browser E2E and rollback rehearsal require a successful deployment.
-[SAFETY] Preview and Production feature flags remain unchanged. No production deployment or alias promotion.
-[MANUAL ACTION] When quota resets, deploy the milestone branch from Vercel Dashboard or retry deployment API. Keep the target project slim-smart-staging and verify environment variables before deploy.
+[PASS] Dedicated staging Vercel project is separate from the main production project.
+[PASS] Staging-only TENANT_AUTH_ENABLED=true and restricted runtime DATABASE_URL were configured previously for the isolated restore branch.
+[PASS] Deployment built from the exact milestone branch and commit.
+[PASS] Vercel deployment state: READY.
+[PASS] Staging alias slim-smart-staging.vercel.app attached successfully.
+[PASS] npm install completed; dependency audit reported 0 vulnerabilities.
+[PASS] GitHub Actions Node tests completed successfully (npm test).
+[NOTE] Vercel reports target=production within the separate slim-smart-staging project. No deployment or promotion was made to the main production project.
+[NOT RUN] Browser E2E is pending authenticated access through the project's Vercel SSO / Deployment Protection. No bypass settings were disabled.
+[NOT RUN] Runtime log query returned no error/fatal records, but no authenticated browser/API requests have been executed against this deployment.
+[NOT RUN] Rollback rehearsal remains pending until the staging smoke test is completed and a previous staging deployment exists.
+[SAFETY] PR #12 remains unmerged. Main production project and aliases remain untouched.
