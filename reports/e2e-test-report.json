@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T12:14:30Z",
+  "generatedAt": "2026-12-09T12:15:00Z",
   "status": "STAGING_PROVISIONING_DEPLOYED_AUTHENTICATED_BROWSER_E2E_PENDING",
   "deployment": {
     "project": "slim-smart-staging",
@@ -167,7 +167,7 @@
     "replacementState": "OPEN_DRAFT",
     "replacementMergeable": true,
     "replacementMerged": false,
-    "replacementPrHeadSha": "ff9a7097360244be7216f8ca058b0119966d12e9"
+    "replacementPrHeadSha": "aa5fd1d9a180c4879bd94a8d64ff6b676793de16"
   },
   "mergeRecommendation": "DO_NOT_MERGE",
   "readyForProduction": false,
