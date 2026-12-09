@@ -119,7 +119,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $function$
 DECLARE
-  clean_org_name TEXT := regexp_replace(btrim(COALESCE(org_name,'')), '\\s+', ' ', 'g');
+  clean_org_name TEXT := regexp_replace(btrim(COALESCE(org_name,'')), '[[:space:]]+', ' ', 'g');
   clean_username TEXT := lower(btrim(COALESCE(owner_username,'')));
   clean_plan TEXT := upper(btrim(COALESCE(plan_name,'')));
   new_org_id UUID := gen_random_uuid();
