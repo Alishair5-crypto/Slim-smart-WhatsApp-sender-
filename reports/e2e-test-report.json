@@ -1,50 +1,72 @@
 {
-  "generatedAt": "2026-12-09",
-  "status": "BLOCKED_PENDING_AUTHENTICATED_BROWSER_SESSION",
+  "generatedAt": "2026-12-09T11:08:00Z",
+  "status": "PARTIAL_SMOKE_PASS_AUTHENTICATED_BROWSER_E2E_BLOCKED",
   "deployment": {
     "project": "slim-smart-staging",
     "url": "https://slim-smart-staging.vercel.app",
-    "deploymentId": "dpl_982hZA137mSvMubuqQBARRvx3Kjf",
-    "commit": "891c8ba46f3698ddecca87df838011a7dab09c45",
-    "state": "READY"
-  },
-  "databaseSecurity": {
-    "runtimeRole": "slimsmart_rls_runtime",
-    "bypassRls": false,
-    "tenantIsolation": "PASS",
-    "tenantBCrossReadLegacy": "PASS_ZERO_ROWS",
-    "legacyOwnerCrossReadTenantB": "PASS_ZERO_ROWS",
-    "tenantBOwnScope": "PASS_OWN_ROWS_VISIBLE",
-    "legacyOwnerOwnScope": "PASS_OWN_ROWS_VISIBLE",
-    "paymentAuditPreserved": "PASS_DIGEST_MATCHED_BACKUP_AND_RESTORE",
-    "backupRestore": "PASS_ALL_14_TABLE_FINGERPRINTS_MATCHED_IN_BOTH_DATABASES"
-  },
-  "serverCutover": {
-    "legacyAppStateReadSkippedWhenTenantAuthEnabled": "COMMITTED",
-    "legacyApiRoutesBlockedWhenTenantAuthEnabled": "COMMITTED",
-    "githubActionsNpmTest": "PASS"
+    "deploymentId": "dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr",
+    "commit": "721f946bf0d2999fd326de904fbcfbad95131ad8",
+    "state": "READY",
+    "databaseHealth": "HTTP_200_CONNECTED"
   },
   "browserE2E": {
-    "login": "NOT_RUN_SSO_PROTECTED",
-    "dashboard": "NOT_RUN",
-    "send": "NOT_RUN",
-    "templates": "NOT_RUN",
-    "analytics": "NOT_RUN",
-    "subscription": "NOT_RUN",
-    "payment": "NOT_RUN",
-    "approve": "NOT_RUN",
-    "sessionExpiry": "NOT_RUN"
+    "appShell": "PASS_HTTP_200",
+    "tenantAppJavaScript": "PASS_HTTP_200",
+    "healthEndpoint": "PASS_HTTP_200_DATABASE_CONNECTED",
+    "tenantSessionWithoutCookie": "PASS_EXPECTED_401",
+    "tenantApiAuthGuards": "PASS_EXPECTED_401",
+    "legacyApiRoutes": "PASS_EXPECTED_404_FOR_DASHBOARD_TEMPLATES_ANALYTICS_SUBSCRIPTION_SETTINGS",
+    "login": "NOT_RUN_AUTHENTICATED_POST_BROWSER_REQUIRED",
+    "dashboard": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "send": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "templates": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "analytics": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "subscription": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "paymentSubmission": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "paymentApproval": "NOT_RUN_AUTHENTICATED_PLATFORM_ADMIN_SESSION_REQUIRED",
+    "paymentApprovalAudit": "PASS_DATABASE_SECURITY_REGRESSION_ONLY",
+    "sessionExpiry": "PASS_UNIT_TEST_NOT_BROWSER_E2E"
   },
   "planTests": {
-    "free50MessagesPerDay": "NOT_RUN_IN_BROWSER",
-    "pro800MessagesPerDayRs7000": "NOT_RUN_IN_BROWSER",
-    "businessUnlimitedRs10000": "NOT_RUN_IN_BROWSER",
-    "businessThreeUserLimit": "NOT_RUN_IN_BROWSER"
+    "free50MessagesPerDay": "PASS_UNIT_TEST_LIMIT_AND_TRIAL_EXPIRY",
+    "pro800MessagesPerDay": "PASS_UNIT_TEST",
+    "businessUnlimitedDailyQuota": "PASS_UNIT_TEST",
+    "businessThreeUserLimit": "CODE_PATH_REVIEWED_NOT_EXECUTED_IN_BROWSER"
   },
-  "blocker": "The staging deployment is protected by Vercel SSO / Deployment Protection. This session has no authenticated browser/OIDC token to execute the browser journey. Protection was not disabled. The deployment is READY, but no browser requests were made.",
-  "runtimeLogs": "No error/fatal records found in the queried window; no request activity was present to validate application startup or routes.",
-  "rollbackRehearsal": "NOT_RUN_PENDING_STAGING_SMOKE_TEST",
+  "databaseSecurity": {
+    "runtimeRole": "slimsmart_runtime",
+    "bypassRls": false,
+    "rlsEnabledAndForcedOnAllSevenTenantTables": "PASS",
+    "tenantAOwnScope": "PASS_CONTACTS_1_TEMPLATES_11_MESSAGES_1_PAYMENTS_2",
+    "tenantACrossReadTenantB": "PASS_ZERO_ROWS",
+    "tenantBOwnScope": "PASS_CONTACTS_1_TEMPLATES_1_MESSAGES_1",
+    "tenantBCrossReadTenantA": "PASS_ZERO_ROWS",
+    "backupRestore": "PASS_14_OF_14_TABLE_FINGERPRINTS_MATCH_SOURCE_BACKUP_RESTORE",
+    "paymentApprovalAuditAndSelfApprovalBlock": "PASS_PRIOR_RESTORED_BRANCH_REGRESSION"
+  },
+  "testSuites": {
+    "npmTest": {
+      "status": "PASS",
+      "passed": 29,
+      "failed": 0,
+      "skipped": 1,
+      "reason": "The destructive disposable-database integration test is skipped when its explicit TEST_DATABASE_* confirmation and connection variables are not configured. The restored Neon branch security scenarios were separately executed and passed."
+    },
+    "npmRunBuild": {
+      "status": "PASS",
+      "syntaxCheckedJavaScriptFiles": 25
+    }
+  },
+  "blocker": "Vercel share-fetch can verify GET responses but does not provide a POST-capable authenticated browser session or tenant/platform-admin test credentials. The full login-to-approval browser journey and browser session-expiry flow have therefore not been claimed as passed. Vercel SSO/deployment protection remains enabled.",
+  "rollbackRehearsal": "NOT_RUN_SAFE_BLOCK: only prior staging deployment is commit 891c8ba, which predates the tenantAuthEnabled initialization-order correction and is known to crash in tenant mode. Rolling back to that deployment would knowingly break staging. A rollback-safe prior deployment must be established after authenticated E2E.",
   "tenantADataVisibleToTenantB": false,
-  "productionTouched": false,
-  "pr12Merged": false
+  "productionProject": "slim-smart-whats-app-sender",
+  "productionLiveAliasPromoted": false,
+  "productionTargetDeploymentCreated": false,
+  "productionPreviewDeployments": "Vercel Git integration automatically created preview deployments for milestone branch commits in the main project; no production target or live alias was promoted. Dedicated staging deployment is in separate project slim-smart-staging.",
+  "pr12": {
+    "state": "open",
+    "merged": false
+  },
+  "readyForProduction": false
 }
