@@ -26,8 +26,8 @@ BEGIN
     RAISE EXCEPTION 'organization context mismatch' USING ERRCODE='42501';
   END IF;
   IF actor_id IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.organization_memberships
-    WHERE organization_id=p_organization_id AND user_id=actor_id AND role IN ('owner','admin')
+    SELECT 1 FROM public.organization_memberships m
+    WHERE m.organization_id=p_organization_id AND m.user_id=actor_id AND m.role IN ('owner','admin')
   ) THEN
     RAISE EXCEPTION 'owner or admin membership required' USING ERRCODE='42501';
   END IF;
