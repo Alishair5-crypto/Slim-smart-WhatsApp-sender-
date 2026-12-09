@@ -1,7 +1,5 @@
 'use strict';
 
-const crypto = require('node:crypto');
-
 function normalizeUsername(value) {
   const username = String(value || '').trim().toLowerCase();
   if (!/^[a-z0-9._-]{3,40}$/.test(username)) {
@@ -22,69 +20,67 @@ function normalizeOrganizationName(value) {
   return name;
 }
 
-function slugBase(name) {
-  return name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'business';
-}
-
-async function createOrganizationAndOwner(pool, input) {
-  if (!pool || typeof pool.connect !== 'function') throw new TypeError('A PostgreSQL pool is required.');
+async function bootstrapTenant(pool, input) {
+  if (!pool || typeof pool.query !== 'function') throw new TypeError('A PostgreSQL pool is required.');
   const name = normalizeOrganizationName(input?.organizationName);
   const username = normalizeUsername(input?.username);
-  const ownerName = String(input?.ownerName || '').trim().replace(/\s+/g, ' ');
   const passwordHash = String(input?.passwordHash || '');
-  if (ownerName.length < 2 || ownerName.length > 100) {
-    const error = new Error('Owner name must be between 2 and 100 characters.');
+  const plan = String(input?.plan || 'FREE').toUpperCase();
+  if (!/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(passwordHash)) {
+    const error = new Error('A valid application-generated password hash is required.');
     error.status = 400;
     throw error;
   }
-  if (!passwordHash || passwordHash.length > 512) {
-    const error = new Error('A valid password hash is required.');
+  if (!['FREE', 'PRO', 'BUSINESS'].includes(plan)) {
+    const error = new Error('Unsupported subscription plan.');
     error.status = 400;
     throw error;
   }
 
-  const client = await pool.connect();
-  let begun = false;
-  try {
-    await client.query('BEGIN');
-    begun = true;
-    const organizationId = crypto.randomUUID();
-    const userId = 'u-' + crypto.randomUUID();
-    const slug = slugBase(name) + '-' + crypto.randomBytes(4).toString('hex');
-    const org = await client.query(
-      'INSERT INTO organizations (id, name, slug) VALUES ($1, $2, $3) RETURNING id, name, slug',
-      [organizationId, name, slug]
-    );
-    const user = await client.query(
-      'INSERT INTO app_users (id, name, username, password_hash, active) VALUES ($1,$2,$3,$4,TRUE) RETURNING id, name, username, active',
-      [userId, ownerName, username, passwordHash]
-    );
-    await client.query(
-      'INSERT INTO organization_memberships (organization_id, user_id, role) VALUES ($1,$2,$3)',
-      [organizationId, userId, 'owner']
-    );
-    await client.query(
-      'INSERT INTO organization_settings (organization_id, settings) VALUES ($1,$2::jsonb)',
-      [organizationId, JSON.stringify({ businessName: name, whatsappNumber: '', defaultMessage: 'Assalam-o-Alaikum {{name}}!', autoReplyEnabled: false, referralCode: 'SLIM' + crypto.randomBytes(4).toString('hex').toUpperCase(), referralCount: 0 })]
-    );
-    await client.query(
-      'INSERT INTO organization_subscriptions (organization_id, plan, status, trial_started_at) VALUES ($1,$2,$3,NOW())',
-      [organizationId, 'FREE', 'trial']
-    );
-    await client.query('COMMIT');
-    begun = false;
-    return { organization: org.rows[0], user: user.rows[0], role: 'owner' };
-  } catch (error) {
-    if (begun) await client.query('ROLLBACK').catch(() => {});
-    if (error.code === '23505') {
-      const conflict = new Error('That username or organization identifier is already in use.');
-      conflict.status = 409;
-      throw conflict;
-    }
+  const { rows } = await pool.query(
+    'SELECT * FROM public.bootstrap_tenant($1,$2,$3,$4)',
+    [name, username, passwordHash, plan]
+  );
+  const row = rows[0];
+  if (!row) throw new Error('Tenant bootstrap function returned no organization.');
+  return {
+    organization: { id: row.organization_id, name: row.organization_name, slug: row.organization_slug },
+    user: { id: row.owner_user_id, username: row.username, active: true },
+    subscription: { plan: row.subscription_plan, status: row.subscription_status }
+  };
+}
+
+// Backward-compatible service name; tenant creation is exclusively delegated
+// to the SECURITY DEFINER database function. No table INSERTs occur here.
+async function createOrganizationAndOwner(pool, input) {
+  return bootstrapTenant(pool, {
+    organizationName: input?.organizationName,
+    username: input?.username,
+    passwordHash: input?.passwordHash,
+    plan: input?.plan || 'FREE'
+  });
+}
+
+async function bootstrapPlatformAdmin(pool, input) {
+  if (!pool || typeof pool.query !== 'function') throw new TypeError('A PostgreSQL pool is required.');
+  const username = normalizeUsername(input?.username);
+  const passwordHash = String(input?.passwordHash || '');
+  if (!/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(passwordHash)) {
+    const error = new Error('A valid application-generated password hash is required.');
+    error.status = 400;
     throw error;
-  } finally {
-    client.release();
   }
+  const { rows } = await pool.query(
+    'SELECT * FROM public.bootstrap_platform_admin($1,$2)',
+    [username, passwordHash]
+  );
+  const row = rows[0];
+  if (!row) throw new Error('Platform-admin bootstrap function returned no account.');
+  return {
+    organization: { id: row.organization_id, name: row.organization_name },
+    user: { id: row.owner_user_id, username: row.username },
+    role: row.role
+  };
 }
 
 async function findTenantLogin(pool, username) {
@@ -101,4 +97,11 @@ async function findTenantLogin(pool, username) {
   return rows[0] || null;
 }
 
-module.exports = { normalizeUsername, normalizeOrganizationName, createOrganizationAndOwner, findTenantLogin };
+module.exports = {
+  normalizeUsername,
+  normalizeOrganizationName,
+  bootstrapTenant,
+  bootstrapPlatformAdmin,
+  createOrganizationAndOwner,
+  findTenantLogin
+};
