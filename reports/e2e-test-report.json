@@ -1,29 +1,39 @@
 {
-  "generatedAt": "2026-12-08T05:20:00Z",
-  "status": "BLOCKED_WAITING_FOR_STAGING_DEPLOYMENT",
+  "generatedAt": "2026-12-09",
+  "status": "BLOCKED_PENDING_AUTHENTICATED_BROWSER_SESSION",
+  "deployment": {
+    "project": "slim-smart-staging",
+    "url": "https://slim-smart-staging.vercel.app",
+    "deploymentId": "dpl_982hZA137mSvMubuqQBARRvx3Kjf",
+    "commit": "891c8ba46f3698ddecca87df838011a7dab09c45",
+    "state": "READY"
+  },
   "databaseSecurity": {
-    "runtimeRole": "slimsmart_runtime",
+    "runtimeRole": "slimsmart_rls_runtime",
     "bypassRls": false,
-    "ownsTenantTables": 0,
     "tenantIsolation": "PASS",
-    "crossTenantSelect": "PASS_ZERO_ROWS",
-    "crossTenantInsert": "PASS_BLOCKED_42501",
-    "legacyAppState": "PASS_DENIED_42501",
-    "passwordHash": "PASS_DENIED_42501",
-    "paymentAudit": "PASS",
-    "selfApproval": "PASS_BLOCKED_42501",
-    "rateLimiting": "PASS"
+    "tenantBCrossReadLegacy": "PASS_ZERO_ROWS",
+    "legacyOwnerCrossReadTenantB": "PASS_ZERO_ROWS",
+    "tenantBOwnScope": "PASS_OWN_ROWS_VISIBLE",
+    "legacyOwnerOwnScope": "PASS_OWN_ROWS_VISIBLE",
+    "paymentAuditPreserved": "PASS_DIGEST_MATCHED_BACKUP_AND_RESTORE",
+    "backupRestore": "PASS_ALL_14_TABLE_FINGERPRINTS_MATCHED_IN_BOTH_DATABASES"
+  },
+  "serverCutover": {
+    "legacyAppStateReadSkippedWhenTenantAuthEnabled": "COMMITTED",
+    "legacyApiRoutesBlockedWhenTenantAuthEnabled": "COMMITTED",
+    "githubActionsNpmTest": "PASS"
   },
   "browserE2E": {
-    "login": false,
-    "dashboard": false,
-    "send": false,
-    "template": false,
-    "analytics": false,
-    "subscription": false,
-    "payment": false,
-    "approve": false,
-    "sessionExpiry": false
+    "login": "NOT_RUN_SSO_PROTECTED",
+    "dashboard": "NOT_RUN",
+    "send": "NOT_RUN",
+    "templates": "NOT_RUN",
+    "analytics": "NOT_RUN",
+    "subscription": "NOT_RUN",
+    "payment": "NOT_RUN",
+    "approve": "NOT_RUN",
+    "sessionExpiry": "NOT_RUN"
   },
   "planTests": {
     "free50MessagesPerDay": "NOT_RUN_IN_BROWSER",
@@ -31,7 +41,10 @@
     "businessUnlimitedRs10000": "NOT_RUN_IN_BROWSER",
     "businessThreeUserLimit": "NOT_RUN_IN_BROWSER"
   },
+  "blocker": "The staging deployment is protected by Vercel SSO / Deployment Protection. This session has no authenticated browser/OIDC token to execute the browser journey. Protection was not disabled. The deployment is READY, but no browser requests were made.",
+  "runtimeLogs": "No error/fatal records found in the queried window; no request activity was present to validate application startup or routes.",
+  "rollbackRehearsal": "NOT_RUN_PENDING_STAGING_SMOKE_TEST",
   "tenantADataVisibleToTenantB": false,
-  "blocker": "Dedicated Vercel staging project is configured but deployment is blocked by Vercel HTTP 402 free deployment quota. Browser tests cannot be run against an undeployed app.",
-  "productionTouched": false
+  "productionTouched": false,
+  "pr12Merged": false
 }
