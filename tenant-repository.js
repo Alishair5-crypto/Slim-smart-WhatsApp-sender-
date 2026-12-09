@@ -276,16 +276,21 @@ function createTenantRepository(pool) {
           const error = new Error('Business plan allows up to ' + userLimit + ' active users.');
           error.code = 'USER_LIMIT_REACHED'; throw error;
         }
-        await client.query('INSERT INTO app_users (id,name,username,password_hash,active) VALUES ($1,$2,$3,$4,TRUE)', [user.id,user.name,user.username,user.passwordHash]);
-        await client.query("INSERT INTO organization_memberships (organization_id,user_id,role) VALUES ($1,$2,'user')", [context.organizationId,user.id]);
-        return { id:user.id,name:user.name,username:user.username,role:'user',active:true };
+        const { rows } = await client.query(
+          'SELECT * FROM public.app_add_tenant_user($1,$2,$3,$4,$5)',
+          [context.organizationId,user.id,user.name,user.username,user.passwordHash]
+        );
+        return rows[0] || null;
       });
     },
 
     deleteUser(context, userId) {
       return run(context, async client => {
-        const { rowCount } = await client.query("DELETE FROM organization_memberships WHERE organization_id=$1 AND user_id=$2 AND user_id<>$3 AND role='user'", [context.organizationId,userId,context.userId]);
-        return rowCount > 0;
+        const { rows } = await client.query(
+          'SELECT public.app_remove_tenant_user($1,$2) AS removed',
+          [context.organizationId,userId]
+        );
+        return rows[0]?.removed === true;
       });
     },
 
