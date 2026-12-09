@@ -1,12 +1,16 @@
-SLIM SMART WHATSAPP SENDER — DEPLOY / ROLLBACK REHEARSAL
-Date: 2026-12-08
-Status: NOT RUN — staging deployment unavailable.
+SLIM SMART WHATSAPP SENDER — STAGING ROLLBACK REHEARSAL
+Date: 2026-12-09
+Target: dedicated Vercel project slim-smart-staging
+Current deployment: dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr (commit 721f946)
+Previous deployment: dpl_982hZA137mSvMubuqQBARRvx3Kjf (commit 891c8ba)
 
-[READY] Dedicated staging project and staging-only environment variables are configured.
-[BLOCKED] Vercel returned HTTP 402 api-deployments-free-per-day (daily free deployment limit exceeded).
-[NOT RUN] Deploy new milestone build.
-[NOT RUN] Smoke-test staging.
-[NOT RUN] Roll back to previous deployment.
-[NOT RUN] Verify previous version is serving traffic.
-[NOT RUN] Verify tenant data and payment audit records remain intact after rollback.
-No production deployment, alias change, or rollback was performed.
+STATUS: NOT EXECUTED — SAFE ROLLBACK CANDIDATE NOT AVAILABLE
+
+[PASS] Current staging deployment is READY and /api/health returns HTTP 200 with Neon connected.
+[PASS] Current restored database has matching 14/14 table fingerprints across source, backup and restore.
+[PASS] Current restored database passes restricted-role own-tenant and cross-tenant read checks.
+[BLOCKED] The only previous deployment in the dedicated staging project is commit 891c8ba. Source inspection found that this commit references tenantAuthEnabled before its declaration when tenant auth is enabled. This causes a startup ReferenceError in tenant mode.
+[SAFETY] A rollback to the known-broken deployment would intentionally make staging unavailable. It was not executed.
+[BLOCKED] Full browser E2E is still pending authenticated browser access. Rollback must follow a completed authenticated smoke test and a known-good previous deployment.
+[SAFETY] No database rollback, DROP, TRUNCATE, or production deployment was performed.
+[RESULT] Rollback rehearsal is NOT PASS. Establish a known-good previous staging deployment, complete authenticated browser E2E, then rehearse deploy/rollback/restore and verify database digests again.
