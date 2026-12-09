@@ -1,0 +1,30 @@
+SLIM SMART WHATSAPP SENDER — STAGING ROLLBACK REHEARSAL
+Date: 2026-12-09
+Project: slim-smart-staging (prj_M1uZUnq72y0G7tFdDZoXNstqNrGn)
+Staging alias: https://slim-smart-staging.vercel.app
+
+CURRENT DEPLOYMENT BEFORE REHEARSAL
+Deployment: dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i
+Commit: eb266df449f4de045cbe7187cd35afe4fdf9b790
+State: READY
+
+KNOWN-GOOD PREVIOUS DEPLOYMENT
+Deployment: dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr
+Commit: 721f946bf0d2999fd326de904fbcfbad95131ad8
+State: READY
+
+ROLLBACK
+[PASS] Requested rollback in the dedicated staging project only, targeting dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr.
+[PASS] Verified slim-smart-staging.vercel.app alias mapped to the previous known-good deployment.
+[PASS] Live GET /api/health during rollback returned HTTP 200 with database=connected.
+[PASS] Recomputed all 14 table row counts and MD5 fingerprints across source, backup and restored Neon branches; 14/14 matched.
+[PASS] Restricted slimsmart_runtime role after rollback: Tenant A own scope visible; Tenant A cross-read Tenant B returned zero rows; Tenant B own scope visible; Tenant B cross-read Tenant A returned zero rows.
+[PASS] No database mutation, restore, DROP or TRUNCATE was used during deployment rollback.
+
+ROLL FORWARD
+[PASS] Promoted current deployment dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i back in the dedicated staging project.
+[PASS] Verified staging alias mapped back to the current deployment.
+[PASS] Live GET /api/health after roll-forward returned HTTP 200 with database=connected.
+
+RESULT
+PASS — Staging deploy → rollback → roll-forward verified. No database data loss or tenant-isolation regression detected. Main production project and live production alias were not changed.

@@ -1,0 +1,64 @@
+name: Staging authenticated Playwright E2E
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - milestone/reconciliation-backup
+  pull_request:
+    branches:
+      - milestone/tenant-cutover-readiness
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  staging-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE_URL: https://slim-smart-staging.vercel.app
+      VERCEL_BYPASS_TOKEN: ${{ secrets.VERCEL_BYPASS_TOKEN }}
+      STAGING_BOOTSTRAP_TOKEN: ${{ secrets.STAGING_BOOTSTRAP_TOKEN }}
+      OWNER_A_PASSWORD: ${{ secrets.E2E_OWNER_A_PASSWORD }}
+      OWNER_B_PASSWORD: ${{ secrets.E2E_OWNER_B_PASSWORD }}
+      ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      OWNER_A_USERNAME: test-owner-a
+      OWNER_B_USERNAME: test-owner-b
+      ADMIN_USERNAME: admin-staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate staging-only credentials
+        run: |
+          test -n "$VERCEL_BYPASS_TOKEN" || (echo "::error::Missing VERCEL_BYPASS_TOKEN secret"; exit 1)
+          test -n "$STAGING_BOOTSTRAP_TOKEN" || (echo "::error::Missing STAGING_BOOTSTRAP_TOKEN secret"; exit 1)
+          test -n "$OWNER_A_PASSWORD" || (echo "::error::Missing E2E_OWNER_A_PASSWORD secret"; exit 1)
+          test -n "$OWNER_B_PASSWORD" || (echo "::error::Missing E2E_OWNER_B_PASSWORD secret"; exit 1)
+          test -n "$ADMIN_PASSWORD" || (echo "::error::Missing E2E_ADMIN_PASSWORD secret"; exit 1)
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save --no-package-lock @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Provision staging accounts and run authenticated E2E
+        run: npx playwright test --config=e2e/playwright.config.cjs
+      - name: Upload genuine browser screenshots and test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: slim-smart-staging-e2e-${{ github.run_number }}
+          path: |
+            artifacts/screenshots/
+            artifacts/playwright-report/
+            artifacts/test-results/
+          if-no-files-found: warn
+          retention-days: 14

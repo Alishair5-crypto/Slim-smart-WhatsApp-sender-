@@ -22,14 +22,21 @@ function karachiDate() {
 }
 
 function subscriptionAccess(subscription, now = Date.now()) {
-  if (!subscription) return { allowed: false, error: 'subscription_missing', limit: 0 };
+  if (!subscription) return { allowed: false, error: 'subscription_missing', limit: 0, maxUsers: 0 };
   const plan = String(subscription.plan || 'FREE').toUpperCase();
   const start = subscription.trial_started_at ? new Date(subscription.trial_started_at).getTime() : now;
   const daysLeft = Math.max(0, 3 - Math.floor((now - (Number.isFinite(start) ? start : now)) / 86400000));
   const paidExpired = plan !== 'FREE' && subscription.expires_at && now > new Date(subscription.expires_at).getTime();
   const trialExpired = plan === 'FREE' && daysLeft === 0;
-  const expired = subscription.status === 'expired' || !!paidExpired || trialExpired;
-  return { allowed: !expired, error: expired ? 'subscription_expired' : null, limit: plan === 'BUSINESS' ? Infinity : plan === 'PRO' ? 800 : 50, daysLeft };
+  const status = String(subscription.status || '').toLowerCase();
+  const inactiveStatus = !['active', 'trial'].includes(status);
+  const entitlementInactive = subscription.entitlement_active === false;
+  const expired = status === 'expired' || inactiveStatus || entitlementInactive || !!paidExpired || trialExpired;
+  const limit = subscription.daily_message_limit == null
+    ? (plan === 'BUSINESS' ? Infinity : plan === 'PRO' ? 800 : 50)
+    : Number(subscription.daily_message_limit);
+  const maxUsers = Number(subscription.max_active_users || (plan === 'BUSINESS' ? 3 : 1));
+  return { allowed: !expired, error: expired ? 'subscription_expired' : null, limit, maxUsers, daysLeft };
 }
 
 function createTenantBusinessRouter({ pool, secret }) {
@@ -71,6 +78,121 @@ function createTenantBusinessRouter({ pool, secret }) {
 
   const ownerOrAdmin = (req, res, next) => ['owner', 'admin'].includes(req.tenant.role)
     ? next() : res.status(403).json({ error: 'Owner or admin permission required.' });
+
+  router.get('/dashboard', async (req, res) => {
+    try {
+      const today = karachiDate();
+      const since = new Date(Date.now() - 6 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+      const data = await repository.dashboardSummary(req.tenant, today, since);
+      const access = subscriptionAccess(data.subscription);
+      res.json({
+        totalSent: data.totalSent,
+        todaySent: data.todaySent,
+        templatesCount: data.templatesCount,
+        activePlan: data.subscription?.plan || 'FREE',
+        subscriptionStatus: data.subscription?.status || 'missing',
+        daysLeft: access.daysLeft ?? 0,
+        dailyLimit: access.limit === Infinity ? 'Unlimited' : access.limit,
+        last7Days: data.last7Days
+      });
+    } catch (error) {
+      console.error('Tenant dashboard query failed:', error.message);
+      res.status(503).json({ error: 'Dashboard data is temporarily unavailable.' });
+    }
+  });
+
+  // Platform-admin access is checked inside SECURITY DEFINER SQL functions
+  // against the authenticated user id in the transaction-local context.
+
+  router.get('/analytics', async (req, res) => {
+    try {
+      const since = new Date(Date.now() - 6 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+      res.json(await repository.analyticsSummary(req.tenant, karachiDate(), since));
+    } catch (error) {
+      console.error('Tenant analytics failed:', error.message);
+      res.status(503).json({ error: 'Analytics are temporarily unavailable.' });
+    }
+  });
+
+  router.get('/platform-admin/payments', async (req, res) => {
+    try {
+      const payments = await repository.platformListPendingPayments(req.tenant);
+      res.json({ payments });
+    } catch (error) {
+      const forbidden = error.code === '42501';
+      res.status(forbidden ? 403 : 503).json({
+        error: forbidden ? 'Platform-admin permission required.' : 'Payment queue is temporarily unavailable.'
+      });
+    }
+  });
+
+  router.get('/platform-admin/payments/:id/screenshot', async (req, res) => {
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid payment ID.' });
+    try {
+      const screenshot = await repository.platformPaymentScreenshot(req.tenant, req.params.id);
+      if (!screenshot) return res.status(404).json({ error: 'Payment screenshot not found.' });
+      const match = screenshot.match(/^data:(image[/](?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+      if (!match || Buffer.from(match[2], 'base64').length > 2 * 1024 * 1024) {
+        return res.status(422).json({ error: 'Stored payment screenshot is invalid.' });
+      }
+      res.setHeader('Content-Type', match[1]);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.send(Buffer.from(match[2], 'base64'));
+    } catch (error) {
+      const forbidden = error.code === '42501';
+      res.status(forbidden ? 403 : 503).json({
+        error: forbidden ? 'Platform-admin permission required.' : 'Payment screenshot is unavailable.'
+      });
+    }
+  });
+
+  router.post('/platform-admin/payments/:id/decision', async (req, res) => {
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid payment ID.' });
+    const decision = String(req.body?.decision || '').toLowerCase();
+    const reason = String(req.body?.reason || '').trim();
+    if (!['approved', 'rejected'].includes(decision)) return res.status(400).json({ error: 'Choose approve or reject.' });
+    if (decision === 'rejected' && !reason) return res.status(400).json({ error: 'A rejection reason is required.' });
+    if (reason.length > 500) return res.status(400).json({ error: 'Reason must be 500 characters or fewer.' });
+    try {
+      const result = await repository.platformDecidePayment(req.tenant, req.params.id, decision, reason);
+      if (!result) return res.status(404).json({ error: 'Payment not found.' });
+      res.json({
+        ok: true,
+        payment: result,
+        notification: {
+          channel: 'manual_whatsapp',
+          message: decision === 'approved'
+            ? 'Your Slim Smart payment has been approved. Your ' + result.plan + ' plan is now active for 30 days.'
+            : 'Your Slim Smart payment was not approved. Reason: ' + reason
+        }
+      });
+    } catch (error) {
+      const status = error.code === '42501' ? 403
+        : error.code === 'P0002' ? 404
+        : error.code === '55000' ? 409
+        : error.code === '22023' ? 400 : 503;
+      res.status(status).json({
+        error: error.code === '42501' ? 'Platform-admin permission required. Self-approval is prohibited.'
+          : error.code === 'P0002' ? 'Payment not found.'
+          : error.code === '55000' ? 'This payment has already been decided.'
+          : error.code === '22023' ? 'Payment proof or a valid rejection reason is required.'
+          : 'Payment decision could not be saved.'
+      });
+    }
+  });
+
+  router.get('/platform-admin/payments/:id/audit', async (req, res) => {
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid payment ID.' });
+    try {
+      const audit = await repository.platformPaymentAudit(req.tenant, req.params.id);
+      res.json({ audit });
+    } catch (error) {
+      const forbidden = error.code === '42501';
+      res.status(forbidden ? 403 : 503).json({
+        error: forbidden ? 'Platform-admin permission required.' : 'Payment audit is unavailable.'
+      });
+    }
+  });
 
   router.get('/contacts', async (req, res) => {
     try { res.json(await repository.listContacts(req.tenant, Number(req.query.limit) || 500)); }
@@ -207,7 +329,7 @@ function createTenantBusinessRouter({ pool, secret }) {
     const plan = String(req.body?.plan || '').toUpperCase();
     if (!Object.prototype.hasOwnProperty.call(PLANS, plan)) return res.status(400).json({ error: 'Choose a valid paid plan.' });
     const screenshot = String(req.body?.screenshot || '');
-    if (screenshot.length > 2800000 || (screenshot && !/^data:image\/(png|jpeg|webp);base64,/.test(screenshot))) {
+    if (!screenshot || screenshot.length > 2800000 || !/^data:image\/(png|jpeg|webp);base64,/.test(screenshot)) {
       return res.status(400).json({ error: 'Upload a PNG/JPG/WEBP screenshot under 2 MB.' });
     }
     try {
@@ -218,6 +340,55 @@ function createTenantBusinessRouter({ pool, secret }) {
     } catch (e) { console.error(e); res.status(503).json({ error: 'Payment submission failed.' }); }
   });
 
+
+  router.get('/users', ownerOrAdmin, async (req, res) => {
+    try {
+      const users = await repository.listUsers(req.tenant);
+      const subscription = await repository.getSubscription(req.tenant);
+      const access = subscriptionAccess(subscription);
+      res.json({ users, limit: access.maxUsers, plan: subscription?.plan || 'FREE', active: access.allowed });
+    } catch (error) {
+      console.error('Tenant users lookup failed:', error.message);
+      res.status(503).json({ error: 'Workspace users are temporarily unavailable.' });
+    }
+  });
+
+  router.post('/users', ownerOrAdmin, async (req, res) => {
+    const name = String(req.body?.name || '').trim();
+    const username = String(req.body?.username || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    if (name.length < 1 || name.length > 100 || !/^[a-z0-9._-]{3,40}$/.test(username)) {
+      return res.status(400).json({ error: 'Enter a name (1–100 characters) and username (3–40 letters, numbers, dots, dashes or underscores).' });
+    }
+    if (password.length < 12 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+      return res.status(400).json({ error: 'Password must be 12+ characters with uppercase, lowercase and a number.' });
+    }
+    const salt = crypto.randomBytes(16).toString('hex');
+    const passwordHash = salt + ':' + crypto.scryptSync(password, salt, 64).toString('hex');
+    try {
+      const user = await repository.createUser(req.tenant, {
+        id: 'u-' + crypto.randomUUID(), name, username, passwordHash
+      });
+      res.status(201).json({ ok: true, user });
+    } catch (error) {
+      if (error.code === '23505') return res.status(409).json({ error: 'That username is already registered.' });
+      if (error.code === 'PLAN_REQUIRES_BUSINESS') return res.status(403).json({ error: 'The Business plan is required to add users.' });
+      if (error.code === 'USER_LIMIT_REACHED') return res.status(409).json({ error: 'Business plan allows a maximum of 3 active users.' });
+      console.error('Tenant user creation failed:', error.message);
+      res.status(503).json({ error: 'User could not be created.' });
+    }
+  });
+
+  router.delete('/users/:id', ownerOrAdmin, async (req, res) => {
+    try {
+      const removed = await repository.deleteUser(req.tenant, req.params.id);
+      res.status(removed ? 200 : 404).json(removed ? { ok: true } : { error: 'User not found or cannot be removed.' });
+    } catch (error) {
+      console.error('Tenant user removal failed:', error.message);
+      res.status(503).json({ error: 'User could not be removed.' });
+    }
+  });
+
   router.use((error, _req, res, _next) => {
     console.error('Tenant API error:', error);
     res.status(500).json({ error: 'Unexpected tenant API error.' });
@@ -226,4 +397,4 @@ function createTenantBusinessRouter({ pool, secret }) {
   return router;
 }
 
-module.exports = { createTenantBusinessRouter, normalizePhone };
+module.exports = { createTenantBusinessRouter, normalizePhone, subscriptionAccess };

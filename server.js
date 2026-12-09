@@ -1,9 +1,11 @@
 'use strict';
 const express=require('express'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {Pool}=require('pg');
-const app=express();app.disable('x-powered-by');app.use(express.json({limit:'4mb'}));app.use(express.static(path.join(__dirname,'public')));
+const app=express();app.disable('x-powered-by');app.set('trust proxy',1);app.use(express.json({limit:'4mb'}));app.use(express.static(path.join(__dirname,'public'),{index:false}));
 const hosted=!!process.env.VERCEL,FILE=hosted?'/tmp/slim-smart-data.json':path.join(__dirname,'data.json');
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:1,idleTimeoutMillis:10000,connectionTimeoutMillis:15000}):null;
+const tenantAuthEnabled=process.env.TENANT_AUTH_ENABLED==='true';
+
 const seedTemplates=[
 ['promo','Promo','Promo','Assalam-o-Alaikum {{name}}! Hamari latest promotion: {{offer}}'],
 ['reminder','Reminder','Reminder','Hi {{name}}, friendly reminder: {{offer}}'],
@@ -20,17 +22,18 @@ const hash=p=>{const salt=crypto.randomBytes(16).toString('hex');return salt+':'
 const check=(p,h)=>{try{const [s,v]=h.split(':');return crypto.timingSafeEqual(crypto.scryptSync(String(p),s,64),Buffer.from(v,'hex'))}catch{return false}};
 function seed(){return {settings:{businessName:'My Business',whatsappNumber:'',defaultMessage:'Assalam-o-Alaikum {{name}}!',autoReplyEnabled:false,autoReplyText:'Shukriya, hum 5 minute mein reply karenge',referralCode:'SLIM'+crypto.randomBytes(3).toString('hex').toUpperCase(),referralCount:0},users:[{id:'owner',name:'Admin',username:'admin',passwordHash:hash(process.env.ADMIN_PASSWORD||'1234'),role:'admin',active:true}],subscription:{plan:'FREE',trialStartedAt:new Date().toISOString(),status:'trial'},templates:seedTemplates,messages:[],contacts:[],payments:[]}}
 function write(d){fs.writeFileSync(FILE,JSON.stringify(d,null,2))}
-let db;try{db=JSON.parse(fs.readFileSync(FILE,'utf8'));if(db.seedOnStart){db=seed();write(db)}}catch{db=seed();write(db)}
+let db;if(tenantAuthEnabled){db=null}else{try{db=JSON.parse(fs.readFileSync(FILE,'utf8'));if(db.seedOnStart){db=seed();write(db)}}catch{db=seed();write(db)}}
 let persistQueue=Promise.resolve();
 const persist=()=>{if(!pool)return Promise.resolve();const snapshot=JSON.stringify(db);persistQueue=persistQueue.catch(()=>{}).then(()=>pool.query("INSERT INTO app_state (id,payload,revision,updated_at) VALUES (1,$1::jsonb,1,NOW()) ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload, revision=app_state.revision+1, updated_at=NOW()",[snapshot]));persistQueue.catch(e=>console.error('Postgres persistence failed:',e.message));return persistQueue};
 const save=()=>{write(db);return persist()};
-const ready=(async()=>{if(!pool)throw new Error('DATABASE_URL is not configured');try{await pool.query('SELECT 1');const result=await pool.query('SELECT payload FROM app_state WHERE id=1');if(result.rows[0]?.payload){db=result.rows[0].payload;write(db)}else await persist()}catch(e){console.error('Database startup failed:',e.message);throw e}})();
+const ready=(async()=>{if(!pool)throw new Error('DATABASE_URL is not configured');try{await pool.query('SELECT 1');if(tenantAuthEnabled)return;const result=await pool.query('SELECT payload FROM app_state WHERE id=1');if(result.rows[0]?.payload){db=result.rows[0].payload;write(db)}else await persist()}catch(e){console.error('Database startup failed:',e.message);throw e}})();
 if(hosted&&(!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32))throw new Error('SESSION_SECRET must be configured with at least 32 characters');
 const secret=process.env.SESSION_SECRET||'local-development-only-session-secret-change-me';
 const {createTenantAuthHandlers}=require('./tenant-auth-http');
-const tenantAuthEnabled=process.env.TENANT_AUTH_ENABLED==='true';
 if(tenantAuthEnabled&&!pool)throw new Error('DATABASE_URL is required when TENANT_AUTH_ENABLED=true');
 const tenantAuth=tenantAuthEnabled?createTenantAuthHandlers({pool,secret,verifyPassword:check,secureCookies:hosted}):null;
+const {createTenantProvisioningHandlers}=require('./tenant-provisioning-http');
+const tenantProvisioning=tenantAuthEnabled?createTenantProvisioningHandlers({pool,hashPassword:hash,env:process.env}):null;
 const {createTenantBusinessRouter}=require('./tenant-business-api');
 const sign=p=>{const v=Buffer.from(JSON.stringify(p)).toString('base64url');return v+'.'+crypto.createHmac('sha256',secret).update(v).digest('base64url')};
 function verify(t){try{const [v,s]=String(t||'').split('.'),a=crypto.createHmac('sha256',secret).update(v).digest(),b=Buffer.from(s,'base64url');if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;const p=JSON.parse(Buffer.from(v,'base64url'));return p.exp>Date.now()?p:null}catch{return null}}
@@ -45,11 +48,24 @@ const limit=()=>plan().trialExpired?0:db.subscription.plan==='BUSINESS'?Infinity
 const sent=()=>db.messages.filter(x=>x.status==='opened'&&x.date===today()).length;
 function phone(v){let n=String(v||'').replace(/\D/g,'');if(n.startsWith('0'))n='92'+n.slice(1);if(n.startsWith('3')&&n.length===10)n='92'+n;return n}
 const valid=n=>/^923\d{9}$/.test(n),vars=(s,v)=>String(s||'').replace(/\{\{\s*(name|city|offer)\s*\}\}/gi,(_,k)=>v[k.toLowerCase()]||'');
-app.get(['/','/send','/templates','/analytics','/subscription','/settings'],(_q,r)=>r.sendFile(path.join(__dirname,'public','index.html')));
+app.get('/',(_q,r)=>r.sendFile(path.join(__dirname,'public',tenantAuthEnabled?'tenant-app.html':'index.html')));
+app.get('/tenant-dashboard',(_q,r)=>r.sendFile(path.join(__dirname,'public',tenantAuthEnabled?'tenant-app.html':'tenant-dashboard.html')));
+app.get(['/send','/templates','/analytics','/subscription','/settings'],(_q,r)=>r.sendFile(path.join(__dirname,'public',tenantAuthEnabled?'tenant-app.html':'index.html')));
 app.get('/api/health',async(_q,r)=>{try{await ready;r.json({ok:true,storage:pool?'Neon Postgres durable store':'local data.json (configure DATABASE_URL for hosted persistence)',database:pool?'connected':'not configured'})}catch(e){r.status(503).json({ok:false,storage:'database unavailable'})}});
 const loginAttempts=new Map();
-app.post('/api/login',(q,r)=>{const ip=String(q.headers['x-forwarded-for']||q.socket.remoteAddress||'unknown').split(',')[0].trim(),now=Date.now(),entry=loginAttempts.get(ip)||{count:0,resetAt:now+15*60*1000};if(now>entry.resetAt){entry.count=0;entry.resetAt=now+15*60*1000}if(entry.count>=10)return r.status(429).json({error:'Too many login attempts. Try again in 15 minutes.'});const u=db.users.find(x=>x.username.toLowerCase()===String(q.body.username||'').toLowerCase()&&x.active);if(!u||!check(q.body.password,u.passwordHash)){entry.count++;loginAttempts.set(ip,entry);return r.status(401).json({error:'Incorrect username or password'})}loginAttempts.delete(ip);setCookie(r,sign({uid:u.id,exp:Date.now()+8*60*60*1000}));r.json({ok:true,user:safe(u)})});
-if(tenantAuth){app.post('/api/tenant/login',tenantAuth.login);app.get('/api/tenant/me',tenantAuth.me);app.post('/api/tenant/logout',tenantAuth.logout);app.use('/api/tenant/v1',createTenantBusinessRouter({pool,secret}));}
+app.post('/api/login',(q,r)=>{if(tenantAuthEnabled)return r.status(404).json({error:'Use tenant authentication.'});const ip=String(q.headers['x-forwarded-for']||q.socket.remoteAddress||'unknown').split(',')[0].trim(),now=Date.now(),entry=loginAttempts.get(ip)||{count:0,resetAt:now+15*60*1000};if(now>entry.resetAt){entry.count=0;entry.resetAt=now+15*60*1000}if(entry.count>=10)return r.status(429).json({error:'Too many login attempts. Try again in 15 minutes.'});const u=db.users.find(x=>x.username.toLowerCase()===String(q.body.username||'').toLowerCase()&&x.active);if(!u||!check(q.body.password,u.passwordHash)){entry.count++;loginAttempts.set(ip,entry);return r.status(401).json({error:'Incorrect username or password'})}loginAttempts.delete(ip);setCookie(r,sign({uid:u.id,exp:Date.now()+8*60*60*1000}));r.json({ok:true,user:safe(u)})});
+if(tenantAuth){
+  app.post('/api/tenant/login',tenantAuth.login);
+  app.get('/api/tenant/me',tenantAuth.me);
+  app.post('/api/tenant/logout',tenantAuth.logout);
+  if(tenantProvisioning){
+    app.post('/api/tenant/bootstrap',...tenantProvisioning.bootstrapTenant);
+    app.post('/api/admin/create',...tenantProvisioning.createPlatformAdmin);
+  }
+  app.use('/api/tenant/v1',createTenantBusinessRouter({pool,secret}));
+}
+// Tenant mode must never fall through to the legacy shared-JSONB API handlers below.
+if(tenantAuthEnabled)app.use('/api',(req,res,next)=>{if(req.path==='/health'||req.path.startsWith('/tenant/')||req.path==='/admin/create')return next();return res.status(404).json({error:'Legacy API routes are disabled while tenant authentication is enabled.'})});
 app.post('/api/account/password',auth,async(q,r)=>{const current=String(q.body.currentPassword||''),next=String(q.body.newPassword||'');if(!check(current,q.user.passwordHash))return r.status(401).json({error:'Current password is incorrect'});if(next.length<12||!/[a-z]/.test(next)||!/[A-Z]/.test(next)||!/[0-9]/.test(next))return r.status(400).json({error:'New password must be 12+ characters with upper, lower and numeric characters'});q.user.passwordHash=hash(next);await save();setCookie(r,sign({uid:q.user.id,exp:Date.now()+8*60*60*1000}));r.json({ok:true})});
 app.post('/api/logout',(_q,r)=>{setCookie(r,'');r.json({ok:true})});
 app.get('/api/me',auth,(q,r)=>r.json({user:safe(q.user),plan:plan(),settings:db.settings}));
@@ -73,7 +89,7 @@ app.get('/api/users',auth,(_q,r)=>r.json(db.users.map(safe)));
 app.post('/api/users',auth,admin,async(q,r)=>{if(plan().plan!=='BUSINESS')return r.status(403).json({error:'Active Business plan required'});if(db.users.filter(x=>x.active).length>=3)return r.status(409).json({error:'Only 3 users are allowed'});const {name,username,password}=q.body;if(!name||!username||String(password||'').length<4)return r.status(400).json({error:'Enter name, username and password (4+ chars)'});if(db.users.some(x=>x.username.toLowerCase()===username.toLowerCase()))return r.status(409).json({error:'Username already exists'});const u={id:'u-'+crypto.randomUUID(),name,username,passwordHash:hash(password),role:'user',active:true};db.users.push(u);await save();r.json({ok:true,user:safe(u)})});
 app.delete('/api/users/:id',auth,admin,async(q,r)=>{if(q.params.id==='owner')return r.status(400).json({error:'Cannot remove owner'});const u=db.users.find(x=>x.id===q.params.id);if(u)u.active=false;await save();r.json({ok:true})});
 app.get('/api/referral',auth,(_q,r)=>r.json({code:db.settings.referralCode,count:db.settings.referralCount||0,link:'https://slim-smart-whats-app-sender.vercel.app/?ref='+db.settings.referralCode}));
-app.get('/api/invoice/:id.pdf',auth,(q,r)=>{const p=db.payments.find(x=>x.id===q.params.id&&x.userId===q.user.id&&x.status==='approved');if(!p)return r.status(404).json({error:'Approved invoice not found'});const lines=['SLIM SMART - PAYMENT INVOICE','Invoice: '+p.id,'Plan: '+p.plan,'Amount: Rs. '+p.amount,'Status: PAID'],esc=s=>String(s).replace(/([\\()])/g,'\\$1'),stream='BT\n/F1 18 Tf\n50 780 Td\n('+esc(lines[0])+') Tj\n/F1 12 Tf\n0 -35 Td\n'+lines.slice(1).map(x=>'0 -24 Td\n('+esc(x)+') Tj').join('\n')+'\nET',objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+Buffer.byteLength(stream,'binary')+' >>\nstream\n'+stream+'\nendstream'];let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((obj,i)=>{offsets.push(Buffer.byteLength(pdf,'binary'));pdf+=(i+1)+' 0 obj\n'+obj+'\nendobj\n'});const xref=Buffer.byteLength(pdf,'binary');pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';r.setHeader('Content-Type','application/pdf');r.setHeader('Content-Disposition','attachment; filename="slim-smart-invoice.pdf"');r.send(Buffer.from(pdf,'binary'))});
+app.get('/api/invoice/:id.pdf',auth,(q,r)=>{const p=db.payments.find(x=>x.id===q.params.id&&x.userId===q.user.id&&x.status==='approved');if(!p)return r.status(404).json({error:'Approved invoice not found'});const lines=['SLIM SMART - PAYMENT INVOICE','Invoice: '+p.id,'Plan: '+p.plan,'Amount: Rs. '+p.amount,'Status: PAID'],esc=s=>String(s).replace(/([\\()])/g,'\\$1'),stream=['BT','/F1 18 Tf','50 780 Td','('+esc(lines[0])+') Tj','/F1 12 Tf','0 -35 Td',...lines.slice(1).map(x=>'0 -24 Td\\n('+esc(x)+') Tj'),'ET'].join('\\n'),objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+Buffer.byteLength(stream,'binary')+' >>\nstream\n'+stream+'\nendstream'];let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((obj,i)=>{offsets.push(Buffer.byteLength(pdf,'binary'));pdf+=(i+1)+' 0 obj\n'+obj+'\nendobj\n'});const xref=Buffer.byteLength(pdf,'binary');pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';r.setHeader('Content-Type','application/pdf');r.setHeader('Content-Disposition','attachment; filename="slim-smart-invoice.pdf"');r.send(Buffer.from(pdf,'binary'))});
 app.use((e,_q,r,_n)=>{console.error(e);r.status(500).json({error:'Unexpected server error'})});
 if(require.main===module)app.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('Slim Smart started'));
 module.exports=app;

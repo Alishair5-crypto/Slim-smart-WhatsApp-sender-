@@ -1,0 +1,35 @@
+{
+  "generatedAt": "2026-12-09T11:08:00Z",
+  "branch": "milestone/reconciliation-backup",
+  "tenantAuthEnabled": true,
+  "server": {
+    "flagInitializedBeforeDatabaseState": "PASS",
+    "skipsLegacyAppStateInitializationWhenEnabled": "PASS",
+    "legacyApiRoutesBlocked": "PASS",
+    "tenantAuthenticationHandlersMounted": "PASS",
+    "tenantBusinessRouterMounted": "PASS",
+    "healthEndpoint": "PASS_HTTP_200_DATABASE_CONNECTED"
+  },
+  "activeScreens": {
+    "dashboard": "PASS_TENANT_API_MAPPING",
+    "send": "PASS_TENANT_API_MAPPING",
+    "templates": "PASS_TENANT_API_MAPPING",
+    "analytics": "PASS_TENANT_API_MAPPING",
+    "subscription": "PASS_TENANT_API_MAPPING",
+    "settings": "PASS_TENANT_API_MAPPING",
+    "paymentSubmissionAndApproval": "PASS_TENANT_API_MAPPING",
+    "contactsAndUsers": "PASS_TENANT_API_MAPPING"
+  },
+  "liveHttpChecks": {
+    "tenantApiWithoutSession": "PASS_EXPECTED_401",
+    "legacyDashboardTemplatesAnalyticsSubscriptionSettings": "PASS_EXPECTED_404",
+    "tenantAppHtmlAndJs": "PASS_HTTP_200"
+  },
+  "legacyJsonb": {
+    "activeTenantScreensReadLegacyAppState": false,
+    "legacySharedStateRoutesReachable": false,
+    "legacyStorageRetainedForMigrationEvidence": true
+  },
+  "browserAuthenticatedFlow": "NOT_RUN_AUTHENTICATED_POST_BROWSER_REQUIRED",
+  "status": "CUTOVER_CODE_AND_ROUTE_GUARDS_VERIFIED_AUTHENTICATED_E2E_PENDING"
+}

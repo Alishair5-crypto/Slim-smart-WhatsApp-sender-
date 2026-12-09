@@ -1,0 +1,56 @@
+SLIM SMART WHATSAPP SENDER — EXACT FULL-STATE BACKUP / RESTORE
+Date: 2026-12-08
+Neon project: cold-snow-88686129
+Database source branch: slim-smart-rls-test (br-little-wave-bihl0d55)
+
+EXPIRATION
+[PASS] Explicit user authorization received to remove source branch expiration.
+[PASS] Source branch expires_at set to NULL. Source branch remains ready and persistent.
+
+FULL-STATE BRANCHES
+[PASS] Exact child backup created from source: slim-smart-rls-test-fullstate-backup-2026-12-08 (br-still-rain-bid25diz).
+[PASS] Isolated restore-test branch created from the backup: slim-smart-rls-test-fullstate-restore-2026-12-08 (br-polished-voice-bi0zgjj7).
+[PASS] All three branches are ready.
+[PASS] Both databases (slimsmart and slimsmart_test) and their public schema objects are present in backup and restore.
+
+ROW-LEVEL CONTENT VERIFICATION
+[PASS] Compared row counts and MD5 fingerprints of row_to_json data for 14 tables in each database across source, backup and restore.
+[PASS] All 14 table fingerprints match exactly across all three branches in slimsmart.
+[PASS] All 14 table fingerprints match exactly across all three branches in slimsmart_test.
+[PASS] No data drift detected after restore. The isolated test's synthetic rate-limit key was deleted after rate-limit testing so the final restored dataset matches the backup/source exactly.
+
+Table counts — slimsmart:
+app_state=1; app_users=3; organizations=2; organization_memberships=2; contacts=2; message_templates=12; messages=2; organization_settings=2; organization_subscriptions=2; payment_submissions=2; payment_decisions=1; login_rate_limits=0; platform_admins=2; schema_migrations=0.
+
+Table counts — slimsmart_test:
+app_state=1; app_users=3; organizations=3; organization_memberships=2; contacts=2; message_templates=10; messages=0; organization_settings=3; organization_subscriptions=3; payment_submissions=2; payment_decisions=2; login_rate_limits=1; platform_admins=2; schema_migrations=0.
+
+RESTORED-BRANCH SECURITY TESTS (slimsmart database)
+[PASS] Dedicated login role slimsmart_runtime created; rolcanlogin=true, rolbypassrls=false.
+[PASS] Runtime role owns 0 tenant tables; all tenant tables owned by slimsmart_app.
+[PASS] RLS enabled and FORCE ROW LEVEL SECURITY enabled for contacts, message_templates, messages, organization_memberships, organization_settings, organization_subscriptions and payment_submissions.
+[PASS] Tenant A sees only A rows; cross-tenant contacts/templates/messages SELECT counts all 0.
+[PASS] Tenant B sees only B rows; cross-tenant contacts/templates/messages SELECT counts all 0.
+[PASS] Cross-tenant INSERT rejected with SQLSTATE 42501.
+[PASS] Runtime role denied access to legacy app_state (SQLSTATE 42501).
+[PASS] Runtime role denied access to app_users.password_hash (SQLSTATE 42501).
+[PASS] Payment audit function returned approved BUSINESS payment, Rs. 10,000, actor RLS Verify Admin.
+[PASS] Self-approval blocked with SQLSTATE 42501.
+[PASS] Login rate limit: attempts 1 and 2 allowed, attempt 3 blocked at test threshold 2.
+
+BRANCH CLEANUP
+[BLOCKED BY NEON BRANCH HIERARCHY] The source test branch has the backup child; the backup has the restore-test child. Neon rejects deletion of a branch that still has children. Deleting the source requires deleting both exact child branches first, which would remove the retained branch backup and restore clone. No branches were deleted. The exact full-state backup and restored clone are retained pending the cleanup decision.
+
+ADDITIONAL STAGING RUNTIME VERIFICATION (2026-12-09)
+[PASS] Rechecked exact source, backup and restored branches in the slimsmart database: all eight critical table/data digests match across all three branches (app_state, organizations, memberships, contacts, templates, messages, payments and payment audit).
+[PASS] Rechecked the exact staging DATABASE_URL role slimsmart_runtime: rolbypassrls=false; runtime own-scope rows visible and cross-tenant rows return zero.
+[PASS] Rechecked FORCE ROW LEVEL SECURITY and one isolation policy on all seven tenant-owned tables in the restored slimsmart database.
+[PASS] Staging environment variable names verified without decrypting secrets: DATABASE_URL, SESSION_SECRET and TENANT_AUTH_ENABLED=true are scoped to the separate slim-smart-staging project's production target only.
+[NOTE] Vercel's deployment target is production within the dedicated slim-smart-staging project; the main slim-smart-whats-app-sender project was not deployed or promoted.
+
+ADDITIONAL LIVE STAGING SECURITY VERIFICATION (2026-12-09)
+[PASS] Recomputed row counts and MD5 row-data digests for all 14 tables in slimsmart on source, exact backup and restored branches. All 14/14 match source-to-backup and source-to-restore.
+[PASS] Using the exact staging restricted role slimsmart_runtime (NOBYPASSRLS), Tenant A own scope returned contacts=1, templates=11, messages=1, payments=2; Tenant A context reading Tenant B returned 0 rows for all four.
+[PASS] Tenant B own scope returned contacts=1, templates=1, messages=1; Tenant B context reading Tenant A returned 0 rows for all four.
+[PASS] RLS and FORCE ROW LEVEL SECURITY remain true with one policy each on all seven tenant-owned tables.
+[PASS] Database-backed payment audit and self-approval prevention remain preserved in the restored branch regression evidence.

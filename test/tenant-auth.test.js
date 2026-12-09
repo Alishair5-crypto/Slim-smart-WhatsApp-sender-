@@ -1,42 +1,95 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createOrganizationAndOwner, findTenantLogin, normalizeUsername } = require('../tenant-auth');
+const {
+  bootstrapTenant, bootstrapPlatformAdmin, createOrganizationAndOwner,
+  findTenantLogin, normalizeUsername
+} = require('../tenant-auth');
 
-function fakePool({ failAt } = {}) {
+const passwordHash = 'a'.repeat(32) + ':' + 'b'.repeat(128);
+
+function fakePool(rows = []) {
   const calls = [];
-  const client = {
-    async query(sql, params) {
-      calls.push({ sql, params });
-      if (failAt && sql.startsWith(failAt)) { const e = new Error('database failure'); e.code = 'XX000'; throw e; }
-      if (sql.includes('RETURNING id, name, slug')) return { rows: [{ id: params[0], name: params[1], slug: params[2] }] };
-      if (sql.includes('RETURNING id, name, username, active')) return { rows: [{ id: params[0], name: params[1], username: params[2], active: true }] };
-      return { rows: [] };
-    },
-    release() { calls.push({ sql: 'RELEASE' }); }
+  return {
+    calls,
+    pool: {
+      async query(sql, params) {
+        calls.push({ sql, params });
+        if (sql.includes('bootstrap_tenant')) return { rows: [{
+          organization_id: '00000000-0000-4000-8000-000000000001',
+          organization_name: params[0],
+          organization_slug: 'tenant-12345678',
+          owner_user_id: 'u-owner-1',
+          username: params[1],
+          subscription_plan: params[3],
+          subscription_status: params[3] === 'FREE' ? 'trial' : 'pending_payment'
+        }] };
+        if (sql.includes('bootstrap_platform_admin')) return { rows: [{
+          organization_id: '00000000-0000-4000-8000-000000000002',
+          organization_name: 'Slim Smart Platform Operations',
+          owner_user_id: 'u-admin-1',
+          username: params[0],
+          role: 'owner'
+        }] };
+        if (sql.includes('app_find_login_memberships')) return { rows };
+        return { rows: [] };
+      }
+    }
   };
-  return { calls, pool: { async connect() { return client; }, async query(sql, params) { calls.push({ sql, params }); return { rows: [] }; } } };
 }
 
-test('organization and owner are created in one transaction', async () => {
+test('tenant bootstrap delegates all organization/user writes to the SECURITY DEFINER function', async () => {
   const { pool, calls } = fakePool();
-  const result = await createOrganizationAndOwner(pool, {
-    organizationName: 'Chand Brands', ownerName: 'Shop Owner', username: 'owner_1', passwordHash: 'salt:hash'
+  const result = await bootstrapTenant(pool, {
+    organizationName: 'Test Org A', username: 'Test_Owner_A',
+    passwordHash, plan: 'FREE'
   });
-  assert.equal(result.role, 'owner');
-  assert.equal(calls[0].sql, 'BEGIN');
-  assert.equal(calls.at(-2).sql, 'COMMIT');
-  assert.equal(calls.at(-1).sql, 'RELEASE');
-  assert.equal(calls.filter(x => x.sql.startsWith('INSERT INTO')).length, 5);
+  assert.equal(result.organization.name, 'Test Org A');
+  assert.equal(result.user.username, 'test_owner_a');
+  assert.equal(result.subscription.status, 'trial');
+  assert.match(calls[0].sql, /public\.bootstrap_tenant/);
+  assert.deepEqual(calls[0].params, ['Test Org A', 'test_owner_a', passwordHash, 'FREE']);
+  assert.equal(calls.filter(x => /INSERT INTO/i.test(x.sql)).length, 0);
 });
 
-test('failed bootstrap rolls back and releases connection', async () => {
-  const { pool, calls } = fakePool({ failAt: 'INSERT INTO organization_memberships' });
-  await assert.rejects(() => createOrganizationAndOwner(pool, {
-    organizationName: 'Chand Brands', ownerName: 'Shop Owner', username: 'owner_1', passwordHash: 'salt:hash'
-  }));
-  assert.ok(calls.some(x => x.sql === 'ROLLBACK'));
-  assert.equal(calls.at(-1).sql, 'RELEASE');
+test('paid tenant provisioning remains pending payment approval', async () => {
+  const { pool } = fakePool();
+  const result = await bootstrapTenant(pool, {
+    organizationName: 'Test Org B', username: 'test_owner_b',
+    passwordHash, plan: 'BUSINESS'
+  });
+  assert.equal(result.subscription.status, 'pending_payment');
+});
+
+test('legacy service name also uses the controlled database function', async () => {
+  const { pool, calls } = fakePool();
+  const result = await createOrganizationAndOwner(pool, {
+    organizationName: 'Chand Brands', ownerName: 'Shop Owner',
+    username: 'owner_1', passwordHash
+  });
+  assert.equal(result.user.username, 'owner_1');
+  assert.match(calls[0].sql, /public\.bootstrap_tenant/);
+});
+
+test('platform admin bootstrap uses the dedicated controlled function', async () => {
+  const { pool, calls } = fakePool();
+  const result = await bootstrapPlatformAdmin(pool, { username: 'admin-staging', passwordHash });
+  assert.equal(result.user.username, 'admin-staging');
+  assert.equal(result.role, 'owner');
+  assert.match(calls[0].sql, /public\.bootstrap_platform_admin/);
+});
+
+test('password hash, plan and username validation reject unsafe inputs', async () => {
+  const { pool } = fakePool();
+  await assert.rejects(() => bootstrapTenant(pool, {
+    organizationName: 'Test Org', username: 'owner_1', passwordHash: 'plaintext', plan: 'FREE'
+  }), { status: 400 });
+  await assert.rejects(() => bootstrapTenant(pool, {
+    organizationName: 'Test Org', username: 'owner_1', passwordHash, plan: 'UNLIMITED'
+  }), { status: 400 });
+  await assert.rejects(() => bootstrapTenant(pool, {
+    organizationName: 'Test Org', username: 'x; DROP TABLE app_users', passwordHash, plan: 'FREE'
+  }), { status: 400 });
 });
 
 test('login lookup is parameterized and rejects invalid usernames', async () => {

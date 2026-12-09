@@ -1,0 +1,28 @@
+SLIM SMART WHATSAPP SENDER — SECURITY VERIFICATION
+Date: 2026-12-09
+Branch: slim-smart-rls-test-fullstate-restore-2026-12-08 (br-polished-voice-bi0zgjj7)
+Database: slimsmart
+Runtime role: slimsmart_runtime
+
+[PASS] rolcanlogin=true
+[PASS] rolsuper=false
+[PASS] rolbypassrls=false
+[PASS] Runtime role owns zero tenant tables.
+[PASS] Tenant tables owned by slimsmart_app; RLS enabled and FORCE ROW LEVEL SECURITY enabled on all seven original tenant tables plus organization_entitlements (8/8).
+[PASS] Tenant A context: own organization_entitlements row visible=1; Tenant B entitlement rows invisible=0.
+[PASS] Tenant B context: own organization_entitlements row visible=1; Tenant A entitlement rows invisible=0.
+[PASS] Existing restored-data contact isolation: tenant A own contacts visible=1; cross-tenant contacts visible=0.
+[PASS] Bootstrap functions bootstrap_tenant and bootstrap_platform_admin are SECURITY DEFINER, owned by slimsmart_app, and executable by slimsmart_runtime.
+[PASS] Subscription entitlement trigger runs after INSERT and UPDATE on organization_subscriptions.
+[PASS] Entitlement trigger backfilled existing staging subscriptions.
+[PASS] Runtime role has no direct INSERT/UPDATE/DELETE on organizations, app_users, organization_memberships, organization_subscriptions, organization_entitlements or platform_admins.
+[PASS] Runtime role has no direct INSERT/DELETE on organization_settings; settings UPDATE remains available to the tenant application.
+[PASS] Controlled app_add_tenant_user and app_remove_tenant_user functions are SECURITY DEFINER, owned by slimsmart_app, and executable by slimsmart_runtime.
+[PASS] Business user-limit enforcement is checked in repository code, SQL function and unit tests.
+[PASS] Payment audit function, approval and self-approval rejection passed on the restored branch in the prior regression.
+[PASS] Shared PostgreSQL login rate limiter: attempts 1/2 allowed; attempt 3 denied.
+[PASS] Backup/restore fingerprints: 14/14 tables matched source backup/restore.
+[PASS] Runtime direct write privilege audit confirms no direct tenant identity, membership or entitlement DML bypass.
+
+IMPORTANT
+The legacy slimsmart_app role remains BYPASSRLS=true and owns tenant tables. Staging connects only as slimsmart_runtime (NOBYPASSRLS). SECURITY DEFINER functions are narrowly scoped and owned by slimsmart_app. Production database roles, tables and data were not changed.

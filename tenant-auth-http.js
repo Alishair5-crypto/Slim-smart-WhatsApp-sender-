@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const { findTenantLogin } = require('./tenant-auth');
 const { issueTenantSession, resolveTenantSession } = require('./tenant-session');
 
@@ -16,8 +17,6 @@ function createTenantAuthHandlers({ pool, secret, verifyPassword, secureCookies 
   if (!pool || typeof pool.query !== 'function') throw new TypeError('A PostgreSQL pool is required.');
   if (typeof verifyPassword !== 'function') throw new TypeError('A password verifier is required.');
 
-  const loginAttempts = new Map();
-
   const cookie = (res, value) => {
     const attributes = ['ss_tenant_session=' + value, 'HttpOnly', 'Path=/', 'SameSite=Strict', 'Max-Age=' + (value ? 28800 : 0)];
     if (secureCookies) attributes.push('Secure');
@@ -26,22 +25,27 @@ function createTenantAuthHandlers({ pool, secret, verifyPassword, secureCookies 
 
   return {
     async login(req, res) {
-      const ip = String(req.socket?.remoteAddress || 'unknown');
-      const now = Date.now();
-      const attempt = loginAttempts.get(ip) || { count: 0, resetAt: now + 15 * 60 * 1000 };
-      if (now > attempt.resetAt) { attempt.count = 0; attempt.resetAt = now + 15 * 60 * 1000; }
-      if (attempt.count >= 10) {
-        res.setHeader('Retry-After', String(Math.max(1, Math.ceil((attempt.resetAt - now) / 1000))));
-        return res.status(429).json({ error: 'Too many login attempts. Try again later.' });
-      }
+      const ip = String(req.ip || req.socket?.remoteAddress || 'unknown').slice(0,100);
+      const username = String(req.body?.username || '').trim().toLowerCase().slice(0,160);
+      const keyFor = value => crypto.createHash('sha256').update(value).digest('hex');
+      const ipKey = keyFor('slim-login-ip:' + ip);
+      const identityKey = keyFor('slim-login-user:' + ip + ':' + username);
       try {
+        const [ipLimit, identityLimit] = await Promise.all([
+          pool.query('SELECT * FROM public.app_consume_login_attempt($1, 900, 10)', [ipKey]),
+          pool.query('SELECT * FROM public.app_consume_login_attempt($1, 900, 10)', [identityKey])
+        ]);
+        const limits = [ipLimit.rows[0], identityLimit.rows[0]];
+        const blocked = limits.find(item => item && !item.allowed);
+        if (blocked) {
+          res.setHeader('Retry-After', String(Math.max(1, Math.ceil((new Date(blocked.reset_at).getTime() - Date.now()) / 1000))));
+          return res.status(429).json({ error: 'Too many login attempts. Try again later.' });
+        }
         const account = await findTenantLogin(pool, req.body?.username);
         if (!account || !account.active || !verifyPassword(req.body?.password, account.password_hash)) {
-          attempt.count += 1;
-          loginAttempts.set(ip, attempt);
           return res.status(401).json({ error: 'Incorrect username or password' });
         }
-        loginAttempts.delete(ip);
+        await Promise.all([ipKey, identityKey].map(key => pool.query('SELECT public.app_clear_login_attempts($1)', [key])));
         const token = issueTenantSession({
           userId: account.id,
           organizationId: account.organization_id,

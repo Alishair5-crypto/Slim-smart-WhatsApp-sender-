@@ -1,0 +1,180 @@
+{
+  "generatedAt": "2026-12-09T12:16:00Z",
+  "status": "STAGING_PROVISIONING_DEPLOYED_AUTHENTICATED_BROWSER_E2E_PENDING",
+  "deployment": {
+    "project": "slim-smart-staging",
+    "projectId": "prj_M1uZUnq72y0G7tFdDZoXNstqNrGn",
+    "url": "https://slim-smart-staging.vercel.app",
+    "deploymentId": "dpl_GQG6Nydky9izaqWji9qGvWXjjCX7",
+    "branch": "milestone/reconciliation-backup",
+    "commit": "ff9a7097360244be7216f8ca058b0119966d12e9",
+    "state": "READY",
+    "target": "production_on_dedicated_staging_project",
+    "databaseHealth": "HTTP_200_CONNECTED",
+    "tenantAuthEnabled": true,
+    "nodeVersion": "24.x",
+    "bootstrapFlagConfigured": true,
+    "bootstrapTokenConfigured": true,
+    "note": "Vercel deployment-protection bypass and application provisioning token are separate controls. The provisioning token value is intentionally not stored in this report."
+  },
+  "provisioning": {
+    "stagingOnlyProvisioningFlow": "IMPLEMENTED_AND_DEPLOYED",
+    "bootstrapTenantDatabaseFunction": "PASS_EXISTS_SECURITY_DEFINER_OWNER_SLIMSMART_APP",
+    "bootstrapPlatformAdminDatabaseFunction": "PASS_EXISTS_SECURITY_DEFINER_OWNER_SLIMSMART_APP",
+    "tenantBootstrapEndpoint": "MOUNTED_STAGING_GUARDED_POST_NOT_HTTP_TESTED",
+    "platformAdminCreateEndpoint": "MOUNTED_STAGING_GUARDED_POST_NOT_HTTP_TESTED",
+    "entitlementTrigger": "PASS_INSERT_AND_UPDATE_EVENTS",
+    "entitlementTable": "PASS_RLS_AND_FORCE_RLS",
+    "entitlementBackfill": "PASS_EXISTING_SUBSCRIPTIONS_SYNCHRONIZED",
+    "paidPlanControl": "PASS_PRO_AND_BUSINESS_START_PENDING_PAYMENT_UNTIL_APPROVAL",
+    "passwordStorage": "PASS_SCRYPT_HASH_ONLY",
+    "teamUserAddFunction": "PASS_SECURITY_DEFINER_RUNTIME_EXECUTE",
+    "teamUserRemoveFunction": "PASS_SECURITY_DEFINER_RUNTIME_EXECUTE",
+    "directRuntimeWrites": {
+      "appUsersInsert": false,
+      "organizationMembershipsInsertUpdateDelete": false,
+      "organizationSettingsInsertDelete": false,
+      "organizationSettingsUpdate": true,
+      "organizationEntitlementsInsertUpdateDelete": false,
+      "organizationSubscriptionsInsertUpdateDelete": false,
+      "organizationsInsertUpdateDelete": false,
+      "platformAdminsInsertUpdateDelete": false
+    },
+    "note": "Tenant identity and membership changes use SECURITY DEFINER functions; runtime role no longer has direct INSERT/UPDATE/DELETE privileges on app_users, organization_memberships or organization_entitlements. Settings remain updateable but cannot be inserted or deleted by runtime."
+  },
+  "disposableAccounts": {
+    "creationMethod": "CONTROLLED_DATABASE_BOOTSTRAP_FUNCTIONS_ONLY",
+    "tenantA": {
+      "organization": "TestOrgA",
+      "username": "test-owner-a",
+      "status": "CREATED",
+      "plan": "FREE",
+      "loginLookup": "PASS",
+      "passwordHashVerification": "PASS"
+    },
+    "tenantB": {
+      "organization": "TestOrgB",
+      "username": "test-owner-b",
+      "status": "CREATED",
+      "plan": "FREE",
+      "loginLookup": "PASS",
+      "passwordHashVerification": "PASS"
+    },
+    "platformAdmin": {
+      "organization": "Slim Smart Platform Operations",
+      "username": "admin-staging",
+      "status": "CREATED_ENABLED",
+      "loginLookup": "PASS",
+      "passwordHashVerification": "PASS",
+      "platformAdminAllowlist": "PASS"
+    },
+    "note": "Accounts were created by invoking bootstrap_tenant/bootstrap_platform_admin as the restricted runtime role. Authenticated HTTP login was not claimed; POST-capable browser execution remains pending."
+  },
+  "browserE2E": {
+    "appShell": "PASS_HTTP_200",
+    "healthEndpoint": "PASS_HTTP_200_DATABASE_CONNECTED",
+    "tenantSessionWithoutCookie": "PASS_EXPECTED_401",
+    "tenantDashboardWithoutCookie": "PASS_EXPECTED_401",
+    "tenantLogin": "NOT_RUN_POST_CAPABLE_BROWSER_REQUIRED",
+    "tenantADashboard": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantASend": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantATemplates": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantAAnalytics": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantASubscription": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantAPaymentSubmission": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantBDashboard": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantBDataIsolationInUI": "NOT_RUN",
+    "platformAdminLogin": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "paymentApprovalUI": "NOT_RUN",
+    "paymentRejectionUI": "NOT_RUN",
+    "sessionExpiryBrowser": "NOT_RUN",
+    "businessThreeUserLimitBrowser": "NOT_RUN"
+  },
+  "databaseSecurity": {
+    "stagingDatabaseBranch": "slim-smart-rls-test-fullstate-restore-2026-12-08",
+    "stagingDatabaseBranchId": "br-polished-voice-bi0zgjj7",
+    "runtimeRole": "slimsmart_runtime",
+    "runtimeBypassRls": false,
+    "tenantTablesChecked": 8,
+    "rlsEnabledAndForcedOnAllEightTenantTables": "PASS_DIRECT_POSTGRESQL_INSPECTION",
+    "tenantAOwnEntitlementRows": 1,
+    "tenantACrossTenantEntitlementRows": 0,
+    "tenantBOwnEntitlementRows": 1,
+    "tenantBCrossTenantEntitlementRows": 0,
+    "previousCrossTenantContactTest": "PASS_OWN_SCOPE_VISIBLE_CROSS_TENANT_ZERO",
+    "bootstrapFunctionExecutePrivilege": "PASS_RUNTIME_ROLE",
+    "backupRestore": "PASS_14_OF_14_TABLE_FINGERPRINTS_MATCH_SOURCE_BACKUP_RESTORE",
+    "paymentApprovalAuditAndSelfApprovalBlock": "PASS_PREVIOUS_RESTORED_BRANCH_REGRESSION",
+    "runtimeDirectDmlBypass": "PASS_NO_DIRECT_TENANT_IDENTITY_MEMBERSHIP_ENTITLEMENT_WRITES",
+    "teamUserMutationFunctions": "PASS_EXIST_SECURITY_DEFINER_OWNER_SLIMSMART_APP_RUNTIME_EXECUTE"
+  },
+  "planTests": {
+    "free50MessagesPerDay": "PASS_UNIT_TEST",
+    "pro800MessagesPerDay": "PASS_UNIT_TEST",
+    "businessUnlimitedDailyQuota": "PASS_UNIT_TEST",
+    "businessThreeUserLimit": "PASS_UNIT_TEST_ACTIVE_ENTITLEMENT_REJECTS_FOURTH_USER"
+  },
+  "testSuites": {
+    "npmTest": {
+      "status": "PASS",
+      "passed": 40,
+      "failed": 0,
+      "skipped": 1,
+      "runId": 48299275830
+    },
+    "npmRunBuild": {
+      "status": "PASS",
+      "syntaxCheckedJavaScriptFiles": 27,
+      "runId": 48299275830
+    },
+    "note": "One opt-in PostgreSQL integration harness test remains skipped because no destructive disposable-database test credentials are configured. Live PostgreSQL RLS and provisioning checks were performed separately on the isolated staging branch."
+  },
+  "blockers": [
+    "Authenticated browser E2E is not complete: this session has no POST-capable Playwright/browser execution path. Vercel GET smoke checks do not prove authenticated workflows.",
+    "Tenant and platform-admin HTTP login, dashboard, send, templates, analytics, subscription, payment submission, and payment approval UI remain untested.",
+    "Disposable accounts must remain isolated to staging and be disabled/cleaned up after E2E.",
+    "Replacement PR #13 is correctly sourced and remains DRAFT; do not merge until authenticated browser E2E and fresh rollback rehearsal pass."
+  ],
+  "rollbackRehearsal": {
+    "status": "PASS_CURRENT_STAGING_ROLLBACK_AND_ROLLFORWARD_AFTER_CONTROLLED_USER_MUTATION_RELEASE",
+    "rollbackFrom": "dpl_GQG6Nydky9izaqWji9qGvWXjjCX7",
+    "rollbackTo": "dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE",
+    "rollbackAlias": "slim-smart-staging.vercel.app",
+    "rollbackHealth": "PASS_HTTP_200_DATABASE_CONNECTED",
+    "rollForwardTo": "dpl_GQG6Nydky9izaqWji9qGvWXjjCX7",
+    "rollForwardHealth": "PASS_HTTP_200_DATABASE_CONNECTED",
+    "productionProjectTouched": false
+  },
+  "production": {
+    "project": "slim-smart-whats-app-sender",
+    "projectId": "prj_hEaC9LVANYu9wvd3wYdN2ufbibr4",
+    "mainCommit": "c18c68c2741950dc79b1da598a8529e2a4920d86",
+    "productionDeploymentPromoted": false,
+    "productionDatabaseChanged": false,
+    "productionFeatureFlagsChanged": false,
+    "productionChanges": "NONE",
+    "stagingBootstrapFlagPresent": false,
+    "stagingBootstrapTokenPresent": false,
+    "tenantAuthEnabledFlagPresent": false,
+    "latestDeploymentCommit": "c18c68c2741950dc79b1da598a8529e2a4920d86",
+    "verification": "VERCEL_ENV_AND_DEPLOYMENT_AUDIT"
+  },
+  "pr12": {
+    "state": "CLOSED_SUPERSEDED",
+    "merged": false,
+    "originalHead": "milestone/dashboard-payment",
+    "requiredHead": "milestone/reconciliation-backup",
+    "branchMismatchResolved": true,
+    "replacementPr": 13,
+    "replacementPrUrl": "https://github.com/Alishair5-crypto/Slim-smart-WhatsApp-sender-/pull/13",
+    "replacementHead": "milestone/reconciliation-backup",
+    "replacementBase": "milestone/tenant-cutover-readiness",
+    "replacementState": "OPEN_DRAFT",
+    "replacementMergeable": true,
+    "replacementMerged": false,
+    "replacementPrHeadSha": "87deabed976c6027854d5beb0831b18bf3402446"
+  },
+  "mergeRecommendation": "DO_NOT_MERGE",
+  "readyForProduction": false,
+  "tenantADataVisibleToTenantB": false
+}

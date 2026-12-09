@@ -1,0 +1,31 @@
+SLIM SMART WHATSAPP SENDER — DEDICATED STAGING DEPLOYMENT
+Updated: 2026-12-09
+Vercel project: slim-smart-staging (prj_M1uZUnq72y0G7tFdDZoXNstqNrGn)
+GitHub branch: milestone/reconciliation-backup
+Deployed application commit: ff9a7097360244be7216f8ca058b0119966d12e9
+Latest deployment ID: dpl_GQG6Nydky9izaqWji9qGvWXjjCX7
+Staging URL: https://slim-smart-staging.vercel.app
+Target: production on the dedicated staging project only (not the production application project)
+
+[PASS] Dedicated staging project is separate from main production project.
+[PASS] TENANT_AUTH_ENABLED=true and SESSION_SECRET are configured only on dedicated staging project.
+[PASS] DATABASE_URL points to restricted slimsmart_runtime (NOBYPASSRLS) on isolated restored Neon branch; secret omitted.
+[PASS] STAGING_BOOTSTRAP_ENABLED=true, STAGING_VERCEL_PROJECT_ID and a sensitive STAGING_BOOTSTRAP_TOKEN are configured only on the dedicated staging project. Token value omitted.
+[PASS] Provisioning endpoints are mounted in deployed application and require the staging project identity, explicit enable flag and constant-time application-token check. Actual POST execution remains NOT RUN.
+[PASS] Vercel deployment READY; staging alias slim-smart-staging.vercel.app attached to dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE.
+[PASS] Vercel build ran npm install and npm run build; build validation passed (27 JavaScript files).
+[PASS] Live GET /api/health returns HTTP 200 and database=connected.
+[PASS] Live GET / returns HTTP 200.
+[PASS] Unauthenticated GET /api/tenant/me and /api/tenant/v1/dashboard return expected HTTP 401.
+[PASS] Database migration 007 applied to isolated staging Neon branch; bootstrap_tenant and bootstrap_platform_admin exist and are executable by slimsmart_runtime.
+[PASS] Subscription entitlement trigger created; existing subscriptions backfilled.
+[PASS] RLS + FORCE RLS verified on seven existing tenant tables plus organization_entitlements (8/8).
+[PASS] Runtime role has BYPASSRLS=false; Tenant A and Tenant B each see their own entitlement row and zero rows from the other tenant.
+[PASS] Runtime cannot directly INSERT/UPDATE/DELETE app_users, organization_memberships or organization_entitlements; organization_settings is UPDATE-only. Team-user add/remove are SECURITY DEFINER functions.
+[PASS] Disposable accounts created only through controlled bootstrap functions: test-owner-a, test-owner-b, admin-staging. Login membership lookup and scrypt hash verification passed; authenticated HTTP login remains NOT RUN.
+[PASS] GitHub Actions run 48299275830: npm test 40 passed, 0 failed, 1 skipped; npm run build passed. Subsequent documentation-only commits trigger another CI run.
+[PASS] Current staging rollback rehearsal: rolled back from dpl_GQG6Nydky9izaqWji9qGvWXjjCX7 to dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE; health remained HTTP 200; rolled forward to dpl_GQG6Nydky9izaqWji9qGvWXjjCX7; health remained HTTP 200.
+[NOT RUN] Authenticated browser Playwright login, dashboard, send, template CRUD, analytics, subscription, payment submission/approval, session expiry, tenant isolation UI and Business three-user UI test remain pending. No POST-capable browser runner is available in this execution session.
+[SAFETY] Main production project live alias, production database, feature flags and production deployment remain unchanged on c18c68c.
+[SAFETY] Original PR #12 was closed as superseded. Replacement PR #13 is OPEN, DRAFT, correctly sourced from milestone/reconciliation-backup to milestone/tenant-cutover-readiness, and unmerged.
+[SAFETY] Do not merge. Production gate remains blocked until authenticated browser E2E is 100% PASS and all release checks are reviewed.

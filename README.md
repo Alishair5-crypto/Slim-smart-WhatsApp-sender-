@@ -196,3 +196,50 @@ Count parity is only a first reconciliation gate. It does not prove field-level 
 - Dashboard browser routes must be switched to tenant APIs and verified end-to-end.
 - Tenant payment approval needs a separate platform-admin authorization boundary and an immutable approval/rejection audit trail; workspace owners must not be able to approve their own payment submissions.
 - Do not enable `TENANT_AUTH_ENABLED` for customer traffic or run migrations against the live Neon database until all gates are reviewed and explicitly authorized.
+
+
+## Milestone 12 — tenant dashboard and payment governance
+
+This milestone adds an opt-in tenant dashboard at `/` when `TENANT_AUTH_ENABLED=true`. The dashboard reads its totals, seven-day activity, template count and plan from `GET /api/tenant/v1/dashboard`; it does not read the legacy shared `app_state` dashboard API. The original dashboard remains the default while the tenant feature flag is off. A direct preview page is available at `/tenant-dashboard`.
+
+Platform payment governance is exposed under `/api/tenant/v1/platform-admin/payments`. The platform-admin allowlist is stored in `platform_admins`; payment decisions run through narrowly scoped SECURITY DEFINER functions in migration 004. The database locks the payment row, accepts only a pending request, blocks self-approval, activates the approved tenant plan for 30 days, and records decision, actor, amount, plan, reason and timestamp in `payment_decisions`. The browser UI exposes approve/reject and audit history. To bootstrap a platform administrator, a database operator must insert the intended existing `app_users.id` into `platform_admins` after verifying the account identity. Do not expose this table or an admin-bootstrap endpoint to tenant users.
+
+Approval/rejection returns a customer notification message for manual WhatsApp sharing. It does not automatically send WhatsApp messages: automatic notifications require an official WhatsApp Business API integration and a verified provider setup. Screenshot storage remains in PostgreSQL for this milestone; move it to private object storage before scaling.
+
+### Shared login throttling
+
+Migration 005 adds atomic PostgreSQL-backed IP and username/IP rate-limit counters. Tenant login no longer relies on an in-memory Map, so counters are shared across serverless instances. The tenant login route requires migrations 001–005 to be applied in order before enabling `TENANT_AUTH_ENABLED`.
+
+### Disposable PostgreSQL verification
+
+The integration suite now requires two different connection strings to the same disposable database:
+- `TEST_DATABASE_URL`: migration/fixture administrator connection.
+- `TEST_DATABASE_RUNTIME_URL`: application runtime connection authenticated directly as the restricted role.
+- `TEST_DATABASE_RUNTIME_ROLE`: exact role name used by the runtime URL; must be neither SUPERUSER nor BYPASSRLS and must not own tenant tables.
+- `TEST_DATABASE_CONFIRM=I_UNDERSTAND_THIS_IS_A_DISPOSABLE_TEST_DATABASE`.
+
+The test runs migrations 001–005, checks tenant A/B visibility and cross-tenant write isolation, tests membership revocation, verifies payment self-approval rejection and approval/rejection audit records, and checks shared rate-limit counters. The test remains skipped unless all explicit disposable-database variables are configured. No production database URL should ever be supplied.
+
+### Current cutover boundary
+
+This is still a staging milestone, not a production release. It does not automatically run migrations, seed the platform-admin allowlist, enable the tenant flag, alter production data, or merge to the production branch. The remaining gates are: run the real PostgreSQL suite against the disposable DB; complete field-level legacy reconciliation and verified backup/restore; verify the complete dashboard/payment browser flow on a staging deployment; finish conversion of the remaining legacy screens and APIs before customer-wide tenant-auth activation; and rehearse rollback. The legacy login is blocked when tenant auth is enabled, but the rest of the legacy UI remains outside this dashboard-only conversion.
+
+
+### Executed disposable PostgreSQL verification (2026-12-08)
+
+A separate Neon child branch `slim-smart-rls-test` (branch ID `br-little-wave-bihl0d55`) was created from the project branch. The test database `slimsmart_test` was created inside that child branch; migrations 001–005 were applied there only. A separate runtime role `slimsmart_rls_runtime` was used for tenant queries and verified to have both `rolsuper=false` and `rolbypassrls=false`; it does not own the tenant tables (the owner is `slimsmart_app`).
+
+Observed database checks:
+- Tenant A sees only Contact A and Tenant A settings; Tenant B sees only Contact B and Tenant B settings.
+- Tenant A cross-tenant UPDATE and DELETE affect zero rows.
+- Tenant A cross-tenant INSERT is rejected by PostgreSQL with SQLSTATE 42501.
+- Removing Tenant A membership immediately removes its row visibility.
+- Login bootstrap function returns the expected membership.
+- A payment submitter attempting self-approval is rejected with SQLSTATE 42501.
+- A different authorized platform admin approves the payment; the subscription is activated and the audit row records actor and amount.
+- A separate payment is rejected with a reason and an audit record.
+- PostgreSQL rate-limit counters allow attempts 1 and 2 and block attempt 3 at a limit of 2.
+
+These were executed as live SQL transactions against the isolated Neon test branch using the restricted runtime role. This is real PostgreSQL/RLS evidence, but it is not yet a GitHub Actions run of the Node integration harness. The test branch is separate from the production/default branch; no production migrations or writes were made.
+
+GitHub Actions on current PR head `1d7e27aea998abe546f41e52da6fab9b6376afae`: 30 tests, 29 passed, 0 failed, 1 skipped. The skipped item remains the opt-in Node-driven integration harness; the live SQL checks above were executed independently.
