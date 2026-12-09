@@ -100,3 +100,29 @@ test('message confirmation refuses confirmation when daily quota is exhausted', 
   assert.equal(result.error, 'daily_limit');
   assert.equal(calls.some(x => x.sql.includes('UPDATE messages SET status')), false);
 });
+
+test('active Business entitlement enforces the three-active-user ceiling', async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params = []) {
+      calls.push({ sql, params });
+      if (sql.includes('SELECT s.plan, s.status, e.max_active_users')) {
+        return { rows: [{ plan: 'BUSINESS', status: 'active', max_active_users: 3, entitlement_active: true }] };
+      }
+      if (sql.includes('COUNT(*)::int AS count')) return { rows: [{ count: 3 }] };
+      return { rows: [], rowCount: 0 };
+    },
+    release() {}
+  };
+  const pool = { async connect() { return client; } };
+  const repository = createTenantRepository(pool);
+  await assert.rejects(
+    () => repository.createUser({ organizationId: orgA, userId: 'owner-a' }, {
+      id: 'u-over-limit', name: 'Extra User', username: 'extra-user',
+      passwordHash: 'a'.repeat(32) + ':' + 'b'.repeat(128)
+    }),
+    error => error.code === 'USER_LIMIT_REACHED'
+  );
+  assert.equal(calls.some(call => call.sql.includes('INSERT INTO app_users')), false);
+  assert.equal(calls.some(call => call.sql.includes('INSERT INTO organization_memberships')), false);
+});
