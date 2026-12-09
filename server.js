@@ -4,6 +4,7 @@ const {Pool}=require('pg');
 const app=express();app.disable('x-powered-by');app.set('trust proxy',1);app.use(express.json({limit:'4mb'}));app.use(express.static(path.join(__dirname,'public'),{index:false}));
 const hosted=!!process.env.VERCEL,FILE=hosted?'/tmp/slim-smart-data.json':path.join(__dirname,'data.json');
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:1,idleTimeoutMillis:10000,connectionTimeoutMillis:15000}):null;
+
 const seedTemplates=[
 ['promo','Promo','Promo','Assalam-o-Alaikum {{name}}! Hamari latest promotion: {{offer}}'],
 ['reminder','Reminder','Reminder','Hi {{name}}, friendly reminder: {{offer}}'],
@@ -20,11 +21,11 @@ const hash=p=>{const salt=crypto.randomBytes(16).toString('hex');return salt+':'
 const check=(p,h)=>{try{const [s,v]=h.split(':');return crypto.timingSafeEqual(crypto.scryptSync(String(p),s,64),Buffer.from(v,'hex'))}catch{return false}};
 function seed(){return {settings:{businessName:'My Business',whatsappNumber:'',defaultMessage:'Assalam-o-Alaikum {{name}}!',autoReplyEnabled:false,autoReplyText:'Shukriya, hum 5 minute mein reply karenge',referralCode:'SLIM'+crypto.randomBytes(3).toString('hex').toUpperCase(),referralCount:0},users:[{id:'owner',name:'Admin',username:'admin',passwordHash:hash(process.env.ADMIN_PASSWORD||'1234'),role:'admin',active:true}],subscription:{plan:'FREE',trialStartedAt:new Date().toISOString(),status:'trial'},templates:seedTemplates,messages:[],contacts:[],payments:[]}}
 function write(d){fs.writeFileSync(FILE,JSON.stringify(d,null,2))}
-let db;try{db=JSON.parse(fs.readFileSync(FILE,'utf8'));if(db.seedOnStart){db=seed();write(db)}}catch{db=seed();write(db)}
+let db;if(tenantAuthEnabled){db=null}else{try{db=JSON.parse(fs.readFileSync(FILE,'utf8'));if(db.seedOnStart){db=seed();write(db)}}catch{db=seed();write(db)}}
 let persistQueue=Promise.resolve();
 const persist=()=>{if(!pool)return Promise.resolve();const snapshot=JSON.stringify(db);persistQueue=persistQueue.catch(()=>{}).then(()=>pool.query("INSERT INTO app_state (id,payload,revision,updated_at) VALUES (1,$1::jsonb,1,NOW()) ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload, revision=app_state.revision+1, updated_at=NOW()",[snapshot]));persistQueue.catch(e=>console.error('Postgres persistence failed:',e.message));return persistQueue};
 const save=()=>{write(db);return persist()};
-const ready=(async()=>{if(!pool)throw new Error('DATABASE_URL is not configured');try{await pool.query('SELECT 1');const result=await pool.query('SELECT payload FROM app_state WHERE id=1');if(result.rows[0]?.payload){db=result.rows[0].payload;write(db)}else await persist()}catch(e){console.error('Database startup failed:',e.message);throw e}})();
+const ready=(async()=>{if(!pool)throw new Error('DATABASE_URL is not configured');try{await pool.query('SELECT 1');if(tenantAuthEnabled)return;const result=await pool.query('SELECT payload FROM app_state WHERE id=1');if(result.rows[0]?.payload){db=result.rows[0].payload;write(db)}else await persist()}catch(e){console.error('Database startup failed:',e.message);throw e}})();
 if(hosted&&(!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32))throw new Error('SESSION_SECRET must be configured with at least 32 characters');
 const secret=process.env.SESSION_SECRET||'local-development-only-session-secret-change-me';
 const {createTenantAuthHandlers}=require('./tenant-auth-http');
@@ -52,6 +53,8 @@ app.get('/api/health',async(_q,r)=>{try{await ready;r.json({ok:true,storage:pool
 const loginAttempts=new Map();
 app.post('/api/login',(q,r)=>{if(tenantAuthEnabled)return r.status(404).json({error:'Use tenant authentication.'});const ip=String(q.headers['x-forwarded-for']||q.socket.remoteAddress||'unknown').split(',')[0].trim(),now=Date.now(),entry=loginAttempts.get(ip)||{count:0,resetAt:now+15*60*1000};if(now>entry.resetAt){entry.count=0;entry.resetAt=now+15*60*1000}if(entry.count>=10)return r.status(429).json({error:'Too many login attempts. Try again in 15 minutes.'});const u=db.users.find(x=>x.username.toLowerCase()===String(q.body.username||'').toLowerCase()&&x.active);if(!u||!check(q.body.password,u.passwordHash)){entry.count++;loginAttempts.set(ip,entry);return r.status(401).json({error:'Incorrect username or password'})}loginAttempts.delete(ip);setCookie(r,sign({uid:u.id,exp:Date.now()+8*60*60*1000}));r.json({ok:true,user:safe(u)})});
 if(tenantAuth){app.post('/api/tenant/login',tenantAuth.login);app.get('/api/tenant/me',tenantAuth.me);app.post('/api/tenant/logout',tenantAuth.logout);app.use('/api/tenant/v1',createTenantBusinessRouter({pool,secret}));}
+// Tenant mode must never fall through to the legacy shared-JSONB API handlers below.
+if(tenantAuthEnabled)app.use('/api',(req,res,next)=>{if(req.path==='/health'||req.path.startsWith('/tenant/'))return next();return res.status(404).json({error:'Legacy API routes are disabled while tenant authentication is enabled.'})});
 app.post('/api/account/password',auth,async(q,r)=>{const current=String(q.body.currentPassword||''),next=String(q.body.newPassword||'');if(!check(current,q.user.passwordHash))return r.status(401).json({error:'Current password is incorrect'});if(next.length<12||!/[a-z]/.test(next)||!/[A-Z]/.test(next)||!/[0-9]/.test(next))return r.status(400).json({error:'New password must be 12+ characters with upper, lower and numeric characters'});q.user.passwordHash=hash(next);await save();setCookie(r,sign({uid:q.user.id,exp:Date.now()+8*60*60*1000}));r.json({ok:true})});
 app.post('/api/logout',(_q,r)=>{setCookie(r,'');r.json({ok:true})});
 app.get('/api/me',auth,(q,r)=>r.json({user:safe(q.user),plan:plan(),settings:db.settings}));
