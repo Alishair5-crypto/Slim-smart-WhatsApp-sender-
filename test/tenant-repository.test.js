@@ -126,3 +126,46 @@ test('active Business entitlement enforces the three-active-user ceiling', async
   assert.equal(calls.some(call => call.sql.includes('INSERT INTO app_users')), false);
   assert.equal(calls.some(call => call.sql.includes('INSERT INTO organization_memberships')), false);
 });
+
+test('Business team-member creation calls the controlled database function, not direct INSERTs', async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params = []) {
+      calls.push({ sql, params });
+      if (sql.includes('SELECT s.plan, s.status, e.max_active_users')) {
+        return { rows: [{ plan: 'BUSINESS', status: 'active', max_active_users: 3, entitlement_active: true }] };
+      }
+      if (sql.includes('COUNT(*)::int AS count')) return { rows: [{ count: 2 }] };
+      if (sql.includes('public.app_add_tenant_user')) {
+        return { rows: [{ id: params[1], name: params[2], username: params[3], role: 'user', active: true }] };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release() {}
+  };
+  const repository = createTenantRepository({ async connect() { return client; } });
+  const user = await repository.createUser({ organizationId: orgA, userId: 'owner-a' }, {
+    id: 'u-new-user', name: 'New User', username: 'new-user',
+    passwordHash: 'a'.repeat(32) + ':' + 'b'.repeat(128)
+  });
+  assert.equal(user.username, 'new-user');
+  assert.ok(calls.some(call => call.sql.includes('public.app_add_tenant_user')));
+  assert.equal(calls.some(call => /INSERT INTO (app_users|organization_memberships)/i.test(call.sql)), false);
+});
+
+test('tenant-member removal calls the controlled database function', async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params = []) {
+      calls.push({ sql, params });
+      if (sql.includes('public.app_remove_tenant_user')) return { rows: [{ removed: true }] };
+      return { rows: [], rowCount: 0 };
+    },
+    release() {}
+  };
+  const repository = createTenantRepository({ async connect() { return client; } });
+  const removed = await repository.deleteUser({ organizationId: orgA, userId: 'owner-a' }, 'u-member');
+  assert.equal(removed, true);
+  assert.ok(calls.some(call => call.sql.includes('public.app_remove_tenant_user')));
+  assert.equal(calls.some(call => /^\s*DELETE FROM organization_memberships/i.test(call.sql)), false);
+});
