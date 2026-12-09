@@ -224,6 +224,9 @@ GRANT EXECUTE ON FUNCTION public.bootstrap_tenant(TEXT,TEXT,TEXT,TEXT) TO slimsm
 GRANT EXECUTE ON FUNCTION public.bootstrap_platform_admin(TEXT,TEXT) TO slimsmart_runtime;
 GRANT SELECT ON public.organization_entitlements TO slimsmart_runtime;
 
+-- Backfill derived entitlements for subscriptions that predate this migration.
+UPDATE public.organization_subscriptions SET status=status;
+
 INSERT INTO public.schema_migrations(version)
 VALUES ('007_tenant_provisioning_entitlements')
 ON CONFLICT (version) DO NOTHING;
