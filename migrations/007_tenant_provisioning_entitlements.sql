@@ -194,8 +194,8 @@ AS $function$
 DECLARE
   boot RECORD;
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.platform_admins WHERE enabled=TRUE) THEN
-    RAISE EXCEPTION 'a platform admin is already provisioned' USING ERRCODE='23505';
+  IF (SELECT COUNT(*) FROM public.platform_admins WHERE enabled=TRUE) >= 5 THEN
+    RAISE EXCEPTION 'staging platform-admin limit reached' USING ERRCODE='23505';
   END IF;
 
   SELECT * INTO boot
