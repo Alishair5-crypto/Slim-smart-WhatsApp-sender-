@@ -73,5 +73,15 @@ if (!provisioning.includes("STAGING_BOOTSTRAP_ENABLED === 'true'") ||
 if (!provisioning.includes('PRODUCTION_PROJECT_ID')) {
   throw new Error('Provisioning must explicitly reject the production Vercel project.');
 }
+const repository = fs.readFileSync(path.join(root, 'tenant-repository.js'), 'utf8');
+if (repository.includes('INSERT INTO app_users') ||
+    repository.includes('INSERT INTO organization_memberships') ||
+    repository.includes('DELETE FROM organization_memberships')) {
+  throw new Error('Tenant identity and membership mutations must use controlled database functions.');
+}
+if (!repository.includes('public.app_add_tenant_user') ||
+    !repository.includes('public.app_remove_tenant_user')) {
+  throw new Error('Controlled tenant user mutation functions are not used by the repository.');
+}
 
 console.log('Build validation passed: ' + unique.length + ' JavaScript files syntax-checked; required assets and tenant cutover guards verified.');
