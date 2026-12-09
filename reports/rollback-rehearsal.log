@@ -1,16 +1,30 @@
 SLIM SMART WHATSAPP SENDER — STAGING ROLLBACK REHEARSAL
 Date: 2026-12-09
-Target: dedicated Vercel project slim-smart-staging
-Current deployment: dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr (commit 721f946)
-Previous deployment: dpl_982hZA137mSvMubuqQBARRvx3Kjf (commit 891c8ba)
+Project: slim-smart-staging (prj_M1uZUnq72y0G7tFdDZoXNstqNrGn)
+Staging alias: https://slim-smart-staging.vercel.app
 
-STATUS: NOT EXECUTED — SAFE ROLLBACK CANDIDATE NOT AVAILABLE
+CURRENT DEPLOYMENT BEFORE REHEARSAL
+Deployment: dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i
+Commit: eb266df449f4de045cbe7187cd35afe4fdf9b790
+State: READY
 
-[PASS] Current staging deployment is READY and /api/health returns HTTP 200 with Neon connected.
-[PASS] Current restored database has matching 14/14 table fingerprints across source, backup and restore.
-[PASS] Current restored database passes restricted-role own-tenant and cross-tenant read checks.
-[BLOCKED] The only previous deployment in the dedicated staging project is commit 891c8ba. Source inspection found that this commit references tenantAuthEnabled before its declaration when tenant auth is enabled. This causes a startup ReferenceError in tenant mode.
-[SAFETY] A rollback to the known-broken deployment would intentionally make staging unavailable. It was not executed.
-[BLOCKED] Full browser E2E is still pending authenticated browser access. Rollback must follow a completed authenticated smoke test and a known-good previous deployment.
-[SAFETY] No database rollback, DROP, TRUNCATE, or production deployment was performed.
-[RESULT] Rollback rehearsal is NOT PASS. Establish a known-good previous staging deployment, complete authenticated browser E2E, then rehearse deploy/rollback/restore and verify database digests again.
+KNOWN-GOOD PREVIOUS DEPLOYMENT
+Deployment: dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr
+Commit: 721f946bf0d2999fd326de904fbcfbad95131ad8
+State: READY
+
+ROLLBACK
+[PASS] Requested rollback in the dedicated staging project only, targeting dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr.
+[PASS] Verified slim-smart-staging.vercel.app alias mapped to the previous known-good deployment.
+[PASS] Live GET /api/health during rollback returned HTTP 200 with database=connected.
+[PASS] Recomputed all 14 table row counts and MD5 fingerprints across source, backup and restored Neon branches; 14/14 matched.
+[PASS] Restricted slimsmart_runtime role after rollback: Tenant A own scope visible; Tenant A cross-read Tenant B returned zero rows; Tenant B own scope visible; Tenant B cross-read Tenant A returned zero rows.
+[PASS] No database mutation, restore, DROP or TRUNCATE was used during deployment rollback.
+
+ROLL FORWARD
+[PASS] Promoted current deployment dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i back in the dedicated staging project.
+[PASS] Verified staging alias mapped back to the current deployment.
+[PASS] Live GET /api/health after roll-forward returned HTTP 200 with database=connected.
+
+RESULT
+PASS — Staging deploy → rollback → roll-forward verified. No database data loss or tenant-isolation regression detected. Main production project and live production alias were not changed.
