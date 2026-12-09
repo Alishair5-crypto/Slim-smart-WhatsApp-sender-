@@ -1,5 +1,5 @@
 'use strict';
-const { test, expect } = require('@playwright/test');
+const { test, expect, request: playwrightRequest } = require('@playwright/test');
 
 const baseURL = process.env.BASE_URL;
 const bypass = process.env.VERCEL_BYPASS_TOKEN;
@@ -13,7 +13,7 @@ const headers = {
 };
 const shot = name => ({ path: `artifacts/screenshots/${name}.png`, fullPage: true });
 
-test.beforeAll(async ({ request }) => {
+test.beforeAll(async () => {\n  const request = await playwrightRequest.newContext({ baseURL, extraHTTPHeaders: headers });
   expect(baseURL, 'BASE_URL must point to staging').toContain('slim-smart-staging.vercel.app');
   for (const [label, account] of [['owner A', a], ['owner B', b], ['admin', admin]]) {
     expect(account.username, label + ' username missing').toBeTruthy();
