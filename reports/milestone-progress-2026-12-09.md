@@ -7,7 +7,7 @@
 
 ## Overall progress
 
-**70% implementation/release-preparation progress. Not production-ready.**
+**80% implementation/release-preparation progress. Not production-ready.**
 
 | Milestone | Completion | Evidence / remaining gate |
 |---|---:|---|
@@ -17,7 +17,7 @@
 | Rollback | 100% | Prior isolated staging rollback/restore rehearsal passed 14/14 table fingerprints. Repeat against the newest provisioning deployment before final release gate. |
 | Provisioning flow | 85% | SQL bootstrap functions, subscription entitlement trigger, staging-only endpoints and staging deployment implemented. Disposable accounts created through the controlled database functions. POST endpoint and authenticated HTTP login still need browser verification. |
 | Authenticated browser E2E | 15% | App shell and health are HTTP 200; unauthenticated tenant routes correctly return 401. Authenticated workflows not run. |
-| PR #12 | 20% | Branch mismatch confirmed. PR #12 cannot have its head ref changed through the available GitHub PR update operation. A replacement draft PR from the correct branch is required. |
+| PR #12 / replacement PR | 100% | Original PR #12 was closed as superseded. Replacement PR #13 is OPEN, DRAFT, mergeable and correctly sourced from `milestone/reconciliation-backup` to `milestone/tenant-cutover-readiness`. It remains unmerged. |
 | Production gate | 40% | Latest CI tests/build pass and production remains untouched. Authenticated E2E, replacement PR checks and fresh rollback rehearsal remain outstanding. |
 
 The overall percentage is the arithmetic average of the eight milestone scores. It is not a claim that the application is production-ready.
@@ -85,6 +85,11 @@ GitHub Actions run `48298135881`:
 6. Re-run `npm test`, `npm run build`, inspect all reports and confirm production still points to `c18c68c`.
 7. Mark Ready for Production only after all gates pass. Do not merge automatically.
 8. Merge one reviewed milestone at a time, monitor health and errors, wait 24 hours between production steps, and rollback immediately if any gate fails.
+
+## Pull request correction
+- Closed PR #12 without merging because its head was `milestone/dashboard-payment`.
+- Created replacement <https://github.com/Alishair5-crypto/Slim-smart-WhatsApp-sender-/pull/13> with head `milestone/reconciliation-backup` and base `milestone/tenant-cutover-readiness`.
+- PR #13 is OPEN, DRAFT, mergeable, and not merged.
 
 ## Production decision
 
