@@ -21,7 +21,7 @@ function createPool({ usageCount = 0 } = {}) {
       if (sql.includes('INSERT INTO messages')) {
         return { rows: [{ id: params[0], phone: params[4], body: params[5], status: 'prepared' }] };
       }
-      if (sql.includes('SELECT plan, status, trial_started_at')) return { rows: [{ plan: 'FREE', status: 'trial', trial_started_at: new Date(), expires_at: null }] };
+      if (sql.includes('SELECT s.plan, s.status, s.trial_started_at')) return { rows: [{ plan: 'FREE', status: 'trial', trial_started_at: new Date(), expires_at: null, daily_message_limit: 50, max_active_users: 1, entitlement_active: true }] };
       if (sql.includes('COUNT(*)::int AS count')) return { rows: [{ count: usageCount }] };
       if (sql.includes('UPDATE messages SET status')) return { rows: [{ id: params[1], status: 'opened', message_date: params[2] }] };
       if (sql.includes('DELETE FROM contacts')) return { rowCount: 1, rows: [] };
