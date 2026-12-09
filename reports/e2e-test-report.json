@@ -1,13 +1,17 @@
 {
-  "generatedAt": "2026-12-09T11:20:00Z",
-  "status": "PARTIAL_SMOKE_PASS_AUTHENTICATED_BROWSER_E2E_BLOCKED",
+  "generatedAt": "2026-12-09T11:49:00Z",
+  "status": "BLOCKED_STAGING_PROVISIONING_AND_AUTHENTICATED_BROWSER_E2E",
   "deployment": {
     "project": "slim-smart-staging",
     "url": "https://slim-smart-staging.vercel.app",
     "deploymentId": "dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i",
     "commit": "eb266df449f4de045cbe7187cd35afe4fdf9b790",
+    "branch": "milestone/reconciliation-backup",
+    "currentBranchHead": "c7055a96514fb863fdc22e646dedf3e859d4e74e",
     "state": "READY",
-    "databaseHealth": "HTTP_200_CONNECTED"
+    "databaseHealth": "HTTP_200_CONNECTED",
+    "tenantAuthEnabled": true,
+    "note": "The current staging deployment is behind the current Git branch head. Do not assume new code is live until a deployment of the current head is verified."
   },
   "browserE2E": {
     "appShell": "PASS_HTTP_200",
@@ -27,6 +31,21 @@
     "paymentApprovalAudit": "PASS_DATABASE_REGRESSION_ONLY",
     "sessionExpiry": "PASS_UNIT_TEST_NOT_BROWSER_E2E"
   },
+  "provisioning": {
+    "stagingOnlyProvisioningFlow": "NOT_IMPLEMENTED",
+    "bootstrapTenantDatabaseFunction": "NOT_FOUND",
+    "tenantBootstrapEndpoint": "NOT_FOUND",
+    "platformAdminCreateEndpoint": "NOT_FOUND",
+    "entitlementTrigger": "NOT_FOUND",
+    "existingCreateOrganizationAndOwner": "DIRECT_TABLE_INSERTS_REMAIN_AND_MUST_BE_REPLACED_BY_CONTROLLED_DATABASE_FUNCTION",
+    "stagingBootstrapTokenEnvironmentVariable": "NOT_CONFIGURED"
+  },
+  "disposableAccounts": {
+    "tenantA": { "username": "test-owner-a", "status": "NOT_CREATED" },
+    "tenantB": { "username": "test-owner-b", "status": "NOT_CREATED" },
+    "platformAdmin": { "username": "admin-staging", "status": "NOT_CREATED" },
+    "creationPolicy": "BOOTSTRAP_FLOW_ONLY"
+  },
   "planTests": {
     "free50MessagesPerDay": "PASS_UNIT_TEST_LIMIT_AND_TRIAL_EXPIRY",
     "pro800MessagesPerDay": "PASS_UNIT_TEST",
@@ -34,15 +53,20 @@
     "businessThreeUserLimit": "CODE_REVIEWED_NOT_AUTHENTICATED_UI_TESTED"
   },
   "databaseSecurity": {
+    "stagingDatabaseBranch": "slim-smart-rls-test-fullstate-restore-2026-12-08",
+    "stagingDatabaseBranchId": "br-polished-voice-bi0zgjj7",
     "runtimeRole": "slimsmart_runtime",
     "bypassRls": false,
-    "rlsEnabledAndForcedOnAllSevenTenantTables": "PASS",
+    "rlsEnabledAndForcedOnAllSevenTenantTables": "PASS_DIRECT_POSTGRESQL_INSPECTION_ON_STAGING_RESTORED_BRANCH",
+    "primaryRlsTestBranchForceRls": "FALSE_ON_SEPARATE_BRANCH_NOT_CONFIGURED_AS_STAGING_DATABASE",
     "tenantAOwnScope": "PASS_CONTACTS_1_TEMPLATES_11_MESSAGES_1_PAYMENTS_2",
     "tenantACrossReadTenantB": "PASS_ZERO_ROWS",
     "tenantBOwnScope": "PASS_CONTACTS_1_TEMPLATES_1_MESSAGES_1",
     "tenantBCrossReadTenantA": "PASS_ZERO_ROWS",
     "backupRestore": "PASS_14_OF_14_TABLE_FINGERPRINTS_MATCH_SOURCE_BACKUP_RESTORE",
-    "paymentApprovalAuditAndSelfApprovalBlock": "PASS_RESTORED_BRANCH_REGRESSION"
+    "paymentApprovalAuditAndSelfApprovalBlock": "PASS_RESTORED_BRANCH_REGRESSION",
+    "bootstrapFunction": "NOT_FOUND",
+    "entitlementTrigger": "NOT_FOUND"
   },
   "testSuites": {
     "npmTest": {
@@ -51,7 +75,7 @@
       "failed": 0,
       "skipped": 1,
       "runId": 48288639680,
-      "reason": "The destructive disposable-database integration test is skipped unless TEST_DATABASE_URL, TEST_DATABASE_RUNTIME_URL, TEST_DATABASE_RUNTIME_ROLE and explicit TEST_DATABASE_CONFIRM are configured. Two-tenant RLS, payment audit, self-approval and rate-limit cases were separately exercised on the isolated restored Neon branch."
+      "reason": "GitHub Actions completed npm test successfully. The opt-in disposable-database integration test was skipped; equivalent PostgreSQL checks were executed separately on the isolated Neon branches."
     },
     "npmRunBuild": {
       "status": "PASS",
@@ -59,7 +83,14 @@
       "runId": 48288639680
     }
   },
-  "blocker": "Vercel staging access is unblocked through a staging-only automation bypass token; health was verified HTTP 200 with Neon connected. Full authenticated browser E2E remains blocked because the available Vercel fetch action is GET-only and no POST-capable browser session or disposable tenant/platform-admin credentials are available. Do not treat the access bypass as app authentication or as an E2E pass.",
+  "blockers": [
+    "Staging-only bootstrap function and protected endpoints are not implemented.",
+    "No entitlement table or entitlement trigger exists.",
+    "Disposable tenant and platform-admin accounts have not been created.",
+    "Authenticated browser E2E is blocked because the available Vercel URL fetch is GET-only and no POST-capable Playwright/browser execution path is available in this session.",
+    "The current staging deployment is on commit eb266df449f4de045cbe7187cd35afe4fdf9b790, while the current branch head is c7055a96514fb863fdc22e646dedf3e859d4e74e.",
+    "PR #12 still points to milestone/dashboard-payment instead of milestone/reconciliation-backup."
+  ],
   "rollbackRehearsal": {
     "status": "PASS",
     "rollbackFrom": "dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i",
@@ -74,11 +105,15 @@
   "productionProject": "slim-smart-whats-app-sender",
   "productionLiveAliasPromoted": false,
   "productionTargetDeploymentCreated": false,
-  "productionPreviewDeployments": "Git integration automatically created target=null preview deployments for milestone branch commits in the main project; no production target or live alias was changed.",
+  "productionChanges": "NONE",
   "pr12": {
     "state": "open",
-    "merged": false
+    "merged": false,
+    "head": "milestone/dashboard-payment",
+    "requiredHead": "milestone/reconciliation-backup",
+    "branchMismatch": true
   },
+  "mergeRecommendation": "DO_NOT_MERGE",
   "readyForProduction": false,
   "vercelProtection": {
     "status": "BYPASS_TOKEN_GENERATED",
@@ -86,6 +121,6 @@
     "productionProtectionChanged": false,
     "stagingHealthWithBypass": "PASS_HTTP_200_DATABASE_CONNECTED",
     "publicUnauthenticatedAccess": "NOT_DISABLED",
-    "note": "Staging-only Vercel automation bypass token generated. Authenticated app journey still requires a POST-capable browser and disposable tenant/platform-admin credentials."
+    "note": "The Vercel bypass token bypasses deployment protection only; it is not application authentication or a substitute for the provisioning endpoint's staging-only authorization."
   }
 }
