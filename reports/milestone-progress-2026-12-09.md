@@ -7,20 +7,20 @@
 
 ## Overall progress
 
-**80% implementation/release-preparation progress. Not production-ready.**
+**81% implementation/release-preparation progress. Not production-ready.**
 
 | Milestone | Completion | Evidence / remaining gate |
 |---|---:|---|
 | Reconciliation | 100% | Existing reconciliation report and field-level verification committed. |
 | Tenant cutover | 100% | Tenant auth, tenant-scoped APIs and feature-flag isolation implemented on the milestone branch. |
 | Database security | 100% | Eight tenant-owned tables have RLS + FORCE RLS; runtime role has BYPASSRLS=false; cross-tenant entitlement reads return zero rows. |
-| Rollback | 100% | Prior isolated staging rollback/restore rehearsal passed 14/14 table fingerprints. Repeat against the newest provisioning deployment before final release gate. |
+| Rollback | 100% | Current staging deployment rolled back to the previous READY deployment, health remained HTTP 200, then rolled forward to the latest provisioning deployment; health remained HTTP 200. Production project was not touched. |
 | Provisioning flow | 85% | SQL bootstrap functions, subscription entitlement trigger, staging-only endpoints and staging deployment implemented. Disposable accounts created through the controlled database functions. POST endpoint and authenticated HTTP login still need browser verification. |
 | Authenticated browser E2E | 15% | App shell and health are HTTP 200; unauthenticated tenant routes correctly return 401. Authenticated workflows not run. |
 | PR #12 / replacement PR | 100% | Original PR #12 was closed as superseded. Replacement PR #13 is OPEN, DRAFT, mergeable and correctly sourced from `milestone/reconciliation-backup` to `milestone/tenant-cutover-readiness`. It remains unmerged. |
-| Production gate | 40% | Latest CI tests/build pass and production remains untouched. Authenticated E2E, replacement PR checks and fresh rollback rehearsal remain outstanding. |
+| Production gate | 50% | Latest CI tests/build pass, current staging rollback/roll-forward passes, and production remains untouched. Authenticated E2E and final review checks remain outstanding. |
 
-The overall percentage is the arithmetic average of the eight milestone scores. It is not a claim that the application is production-ready.
+The overall percentage is the arithmetic average of the eight milestone scores, rounded to the nearest whole percent. It is not a claim that the application is production-ready.
 
 ## What is complete
 
