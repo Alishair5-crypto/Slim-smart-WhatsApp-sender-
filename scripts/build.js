@@ -61,5 +61,17 @@ if (!server.includes('Legacy API routes are disabled while tenant authentication
 if (!server.includes("app.use('/api/tenant/v1',createTenantBusinessRouter({pool,secret}))")) {
   throw new Error('Tenant business API router is not mounted.');
 }
+const provisioning = fs.readFileSync(path.join(root, 'tenant-provisioning-http.js'), 'utf8');
+if (!server.includes("app.post('/api/tenant/bootstrap'") || !server.includes("app.post('/api/admin/create'")) {
+  throw new Error('Staging-only provisioning routes are not mounted.');
+}
+if (!provisioning.includes("STAGING_BOOTSTRAP_ENABLED === 'true'") ||
+    !provisioning.includes('STAGING_VERCEL_PROJECT_ID') ||
+    !provisioning.includes('timingSafeEqual')) {
+  throw new Error('Provisioning must require staging project identity, an explicit flag and constant-time token validation.');
+}
+if (!provisioning.includes('PRODUCTION_PROJECT_ID')) {
+  throw new Error('Provisioning must explicitly reject the production Vercel project.');
+}
 
 console.log('Build validation passed: ' + unique.length + ' JavaScript files syntax-checked; required assets and tenant cutover guards verified.');
