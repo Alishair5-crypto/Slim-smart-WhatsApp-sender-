@@ -2,21 +2,20 @@ SLIM SMART WHATSAPP SENDER — DEDICATED STAGING DEPLOYMENT
 Updated: 2026-12-09
 Vercel project: slim-smart-staging (prj_M1uZUnq72y0G7tFdDZoXNstqNrGn)
 GitHub branch: milestone/reconciliation-backup
-Commit: 721f946bf0d2999fd326de904fbcfbad95131ad8
-Deployment ID: dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr
+Commit: eb266df449f4de045cbe7187cd35afe4fdf9b790
+Deployment ID: dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i
 Staging URL: https://slim-smart-staging.vercel.app
 
-[PASS] Dedicated staging Vercel project is separate from the main production project.
-[PASS] TENANT_AUTH_ENABLED=true and SESSION_SECRET are scoped to the dedicated staging project's production target.
-[PASS] DATABASE_URL reset to the restricted slimsmart_runtime NOBYPASSRLS connection for the isolated restored Neon branch; secret value not written to this report.
-[PASS] Vercel build completed; npm run build validated 25 JavaScript files and required tenant-cutover guards.
-[PASS] Deployment state READY and staging alias slim-smart-staging.vercel.app attached.
-[PASS] Live GET /api/health returned HTTP 200 with database=connected.
-[PASS] Live GET / returned HTTP 200 and served tenant-app.html.
-[PASS] Live GET /tenant-app.js returned HTTP 200.
-[PASS] Tenant API endpoints reject unauthenticated requests with HTTP 401.
-[PASS] Legacy shared-JSONB API endpoints /api/dashboard, /api/templates, /api/analytics, /api/subscription and /api/settings return HTTP 404 while tenant auth is enabled.
-[NOT RUN] Authenticated browser login and full UI journey require a POST-capable browser session and test credentials; Vercel protection remains enabled.
-[NOT RUN] Rollback rehearsal: the only prior staging deployment is known to contain the tenant-mode startup initialization-order defect fixed in the current branch. It is not a safe rollback candidate.
-[SAFETY] Main production live alias was not promoted or changed. Vercel automatically generated branch preview deployments in the main project (target=null); these are not production deployments.
+[PASS] Dedicated staging project is separate from main production project.
+[PASS] TENANT_AUTH_ENABLED=true and SESSION_SECRET are configured only on dedicated staging project.
+[PASS] DATABASE_URL points to the restricted slimsmart_runtime NOBYPASSRLS role on the isolated restored Neon branch; secret omitted from report.
+[PASS] Vercel deployment state READY; alias slim-smart-staging.vercel.app attached.
+[PASS] Vercel build ran npm install and npm run build; build validation passed (25 JavaScript files).
+[PASS] Live GET /api/health returns HTTP 200 and database=connected.
+[PASS] Live GET / and /tenant-app.js return HTTP 200.
+[PASS] Tenant APIs reject unauthenticated requests with HTTP 401.
+[PASS] Legacy shared-JSONB APIs for dashboard/templates/analytics/subscription/settings return HTTP 404 in tenant mode.
+[PASS] Staging rollback rehearsal completed and rolled forward; see reports/rollback-rehearsal.log.
+[NOT RUN] Authenticated browser login, send, template CRUD, analytics, subscription, payment submission/approval, session expiry and Business user-cap UI tests remain blocked on a POST-capable authenticated browser session and disposable test accounts.
+[SAFETY] Main production project live alias was not promoted or changed. Vercel auto-generated target=null preview deployments from milestone branch pushes; no production target deployment was created.
 [SAFETY] PR #12 remains open and unmerged.
