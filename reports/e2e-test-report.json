@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T11:12:00Z",
+  "generatedAt": "2026-12-09T11:20:00Z",
   "status": "PARTIAL_SMOKE_PASS_AUTHENTICATED_BROWSER_E2E_BLOCKED",
   "deployment": {
     "project": "slim-smart-staging",
@@ -16,7 +16,7 @@
     "tenantSessionWithoutCookie": "PASS_EXPECTED_401",
     "tenantApiAuthGuards": "PASS_EXPECTED_401",
     "legacyApiRoutes": "PASS_EXPECTED_404_FOR_DASHBOARD_TEMPLATES_ANALYTICS_SUBSCRIPTION_SETTINGS",
-    "login": "NOT_RUN_AUTHENTICATED_POST_BROWSER_REQUIRED",
+    "login": "NOT_RUN_REQUIRES_POST_CAPABLE_BROWSER_AND_DISPOSABLE_CREDENTIALS",
     "dashboard": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
     "send": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
     "templates": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
@@ -59,7 +59,7 @@
       "runId": 48288639680
     }
   },
-  "blocker": "Authenticated browser journey is not complete. Protected Vercel URL fetch can perform GET smoke checks but this session has no POST-capable browser session or disposable tenant/platform-admin credentials. Vercel protection remains enabled.",
+  "blocker": "Vercel staging access is unblocked through a staging-only automation bypass token; health was verified HTTP 200 with Neon connected. Full authenticated browser E2E remains blocked because the available Vercel fetch action is GET-only and no POST-capable browser session or disposable tenant/platform-admin credentials are available. Do not treat the access bypass as app authentication or as an E2E pass.",
   "rollbackRehearsal": {
     "status": "PASS",
     "rollbackFrom": "dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i",
@@ -79,5 +79,13 @@
     "state": "open",
     "merged": false
   },
-  "readyForProduction": false
+  "readyForProduction": false,
+  "vercelProtection": {
+    "status": "BYPASS_TOKEN_GENERATED",
+    "scope": "slim-smart-staging-only",
+    "productionProtectionChanged": false,
+    "stagingHealthWithBypass": "PASS_HTTP_200_DATABASE_CONNECTED",
+    "publicUnauthenticatedAccess": "NOT_DISABLED",
+    "note": "Staging-only Vercel automation bypass token generated. Authenticated app journey still requires a POST-capable browser and disposable tenant/platform-admin credentials."
+  }
 }
