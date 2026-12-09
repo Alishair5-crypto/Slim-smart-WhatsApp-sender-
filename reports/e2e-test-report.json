@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-09T11:08:00Z",
+  "generatedAt": "2026-12-09T11:12:00Z",
   "status": "PARTIAL_SMOKE_PASS_AUTHENTICATED_BROWSER_E2E_BLOCKED",
   "deployment": {
     "project": "slim-smart-staging",
     "url": "https://slim-smart-staging.vercel.app",
-    "deploymentId": "dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr",
-    "commit": "721f946bf0d2999fd326de904fbcfbad95131ad8",
+    "deploymentId": "dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i",
+    "commit": "eb266df449f4de045cbe7187cd35afe4fdf9b790",
     "state": "READY",
     "databaseHealth": "HTTP_200_CONNECTED"
   },
@@ -24,14 +24,14 @@
     "subscription": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
     "paymentSubmission": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
     "paymentApproval": "NOT_RUN_AUTHENTICATED_PLATFORM_ADMIN_SESSION_REQUIRED",
-    "paymentApprovalAudit": "PASS_DATABASE_SECURITY_REGRESSION_ONLY",
+    "paymentApprovalAudit": "PASS_DATABASE_REGRESSION_ONLY",
     "sessionExpiry": "PASS_UNIT_TEST_NOT_BROWSER_E2E"
   },
   "planTests": {
     "free50MessagesPerDay": "PASS_UNIT_TEST_LIMIT_AND_TRIAL_EXPIRY",
     "pro800MessagesPerDay": "PASS_UNIT_TEST",
     "businessUnlimitedDailyQuota": "PASS_UNIT_TEST",
-    "businessThreeUserLimit": "CODE_PATH_REVIEWED_NOT_EXECUTED_IN_BROWSER"
+    "businessThreeUserLimit": "CODE_REVIEWED_NOT_AUTHENTICATED_UI_TESTED"
   },
   "databaseSecurity": {
     "runtimeRole": "slimsmart_runtime",
@@ -42,7 +42,7 @@
     "tenantBOwnScope": "PASS_CONTACTS_1_TEMPLATES_1_MESSAGES_1",
     "tenantBCrossReadTenantA": "PASS_ZERO_ROWS",
     "backupRestore": "PASS_14_OF_14_TABLE_FINGERPRINTS_MATCH_SOURCE_BACKUP_RESTORE",
-    "paymentApprovalAuditAndSelfApprovalBlock": "PASS_PRIOR_RESTORED_BRANCH_REGRESSION"
+    "paymentApprovalAuditAndSelfApprovalBlock": "PASS_RESTORED_BRANCH_REGRESSION"
   },
   "testSuites": {
     "npmTest": {
@@ -50,20 +50,31 @@
       "passed": 29,
       "failed": 0,
       "skipped": 1,
-      "reason": "The destructive disposable-database integration test is skipped when its explicit TEST_DATABASE_* confirmation and connection variables are not configured. The restored Neon branch security scenarios were separately executed and passed."
+      "runId": 48288639680,
+      "reason": "The destructive disposable-database integration test is skipped unless TEST_DATABASE_URL, TEST_DATABASE_RUNTIME_URL, TEST_DATABASE_RUNTIME_ROLE and explicit TEST_DATABASE_CONFIRM are configured. Two-tenant RLS, payment audit, self-approval and rate-limit cases were separately exercised on the isolated restored Neon branch."
     },
     "npmRunBuild": {
       "status": "PASS",
-      "syntaxCheckedJavaScriptFiles": 25
+      "syntaxCheckedJavaScriptFiles": 25,
+      "runId": 48288639680
     }
   },
-  "blocker": "Vercel share-fetch can verify GET responses but does not provide a POST-capable authenticated browser session or tenant/platform-admin test credentials. The full login-to-approval browser journey and browser session-expiry flow have therefore not been claimed as passed. Vercel SSO/deployment protection remains enabled.",
-  "rollbackRehearsal": "NOT_RUN_SAFE_BLOCK: only prior staging deployment is commit 891c8ba, which predates the tenantAuthEnabled initialization-order correction and is known to crash in tenant mode. Rolling back to that deployment would knowingly break staging. A rollback-safe prior deployment must be established after authenticated E2E.",
+  "blocker": "Authenticated browser journey is not complete. Protected Vercel URL fetch can perform GET smoke checks but this session has no POST-capable browser session or disposable tenant/platform-admin credentials. Vercel protection remains enabled.",
+  "rollbackRehearsal": {
+    "status": "PASS",
+    "rollbackFrom": "dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i",
+    "rollbackTo": "dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr",
+    "rollbackHealth": "PASS_HTTP_200_DATABASE_CONNECTED",
+    "restoredData": "PASS_14_OF_14_TABLE_DIGESTS_UNCHANGED",
+    "tenantIsolationAfterRollback": "PASS_OWN_SCOPE_VISIBLE_CROSS_TENANT_ZERO",
+    "rollForwardTo": "dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i",
+    "rollForwardHealth": "PASS_HTTP_200_DATABASE_CONNECTED"
+  },
   "tenantADataVisibleToTenantB": false,
   "productionProject": "slim-smart-whats-app-sender",
   "productionLiveAliasPromoted": false,
   "productionTargetDeploymentCreated": false,
-  "productionPreviewDeployments": "Vercel Git integration automatically created preview deployments for milestone branch commits in the main project; no production target or live alias was promoted. Dedicated staging deployment is in separate project slim-smart-staging.",
+  "productionPreviewDeployments": "Git integration automatically created target=null preview deployments for milestone branch commits in the main project; no production target or live alias was changed.",
   "pr12": {
     "state": "open",
     "merged": false
