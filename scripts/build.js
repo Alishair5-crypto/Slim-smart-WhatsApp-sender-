@@ -31,6 +31,22 @@ for (const file of ['public/index.html', 'public/tenant-app.html', 'public/tenan
 }
 
 const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+const frontend = fs.readFileSync(path.join(root, 'public/tenant-app.js'), 'utf8');
+const requiredTenantMappings = [
+  "if(url==='/api/login')return '/api/tenant/login';",
+  "if(url==='/api/me')return '/api/tenant/me';",
+  "if(url==='/api/dashboard')return '/api/tenant/v1/dashboard';",
+  "if(url==='/api/templates')return '/api/tenant/v1/templates';",
+  "if(url==='/api/send/prepare')return '/api/tenant/v1/messages/prepare';",
+  "if(url==='/api/analytics')return '/api/tenant/v1/analytics';",
+  "if(url==='/api/subscription')return '/api/tenant/v1/subscription';",
+  "if(url==='/api/payments')return '/api/tenant/v1/payments';",
+  "if(url==='/api/settings')return '/api/tenant/v1/settings';",
+  "if(url==='/api/users')return '/api/tenant/v1/users';"
+];
+for (const mapping of requiredTenantMappings) {
+  if (!frontend.includes(mapping)) throw new Error('Active screen is missing tenant API mapping: ' + mapping);
+}
 const flag = server.indexOf("const tenantAuthEnabled=process.env.TENANT_AUTH_ENABLED==='true';");
 const dbInit = server.indexOf('let db;');
 if (flag < 0 || dbInit < 0 || flag > dbInit) {
