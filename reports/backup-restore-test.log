@@ -40,3 +40,10 @@ RESTORED-BRANCH SECURITY TESTS (slimsmart database)
 
 BRANCH CLEANUP
 [BLOCKED BY NEON BRANCH HIERARCHY] The source test branch has the backup child; the backup has the restore-test child. Neon rejects deletion of a branch that still has children. Deleting the source requires deleting both exact child branches first, which would remove the retained branch backup and restore clone. No branches were deleted. The exact full-state backup and restored clone are retained pending the cleanup decision.
+
+ADDITIONAL STAGING RUNTIME VERIFICATION (2026-12-09)
+[PASS] Rechecked exact source, backup and restored branches in the slimsmart database: all eight critical table/data digests match across all three branches (app_state, organizations, memberships, contacts, templates, messages, payments and payment audit).
+[PASS] Rechecked the exact staging DATABASE_URL role slimsmart_runtime: rolbypassrls=false; runtime own-scope rows visible and cross-tenant rows return zero.
+[PASS] Rechecked FORCE ROW LEVEL SECURITY and one isolation policy on all seven tenant-owned tables in the restored slimsmart database.
+[PASS] Staging environment variable names verified without decrypting secrets: DATABASE_URL, SESSION_SECRET and TENANT_AUTH_ENABLED=true are scoped to the separate slim-smart-staging project's production target only.
+[NOTE] Vercel's deployment target is production within the dedicated slim-smart-staging project; the main slim-smart-whats-app-sender project was not deployed or promoted.
