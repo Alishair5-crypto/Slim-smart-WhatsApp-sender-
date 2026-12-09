@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T12:10:00Z",
+  "generatedAt": "2026-12-09T12:12:00Z",
   "status": "STAGING_PROVISIONING_DEPLOYED_AUTHENTICATED_BROWSER_E2E_PENDING",
   "deployment": {
     "project": "slim-smart-staging",
@@ -117,8 +117,8 @@
   "blockers": [
     "Authenticated browser E2E is not complete: this session has no POST-capable Playwright/browser execution path. Vercel GET smoke checks do not prove authenticated workflows.",
     "Tenant and platform-admin HTTP login, dashboard, send, templates, analytics, subscription, payment submission, and payment approval UI remain untested.",
-    "PR #12 still points to milestone/dashboard-payment instead of milestone/reconciliation-backup; a replacement draft PR is required.",
-    "Disposable accounts must remain isolated to staging and be disabled/cleaned up after E2E."
+    "Disposable accounts must remain isolated to staging and be disabled/cleaned up after E2E.",
+    "Replacement PR #13 is correctly sourced and remains DRAFT; do not merge until authenticated browser E2E and fresh rollback rehearsal pass."
   ],
   "rollbackRehearsal": {
     "status": "PASS_PREVIOUS_REHEARSAL",
@@ -138,12 +138,18 @@
     "productionChanges": "NONE"
   },
   "pr12": {
-    "state": "OPEN",
+    "state": "CLOSED_SUPERSEDED",
     "merged": false,
-    "head": "milestone/dashboard-payment",
+    "originalHead": "milestone/dashboard-payment",
     "requiredHead": "milestone/reconciliation-backup",
-    "branchMismatch": true,
-    "replacementPr": "PENDING"
+    "branchMismatchResolved": true,
+    "replacementPr": 13,
+    "replacementPrUrl": "https://github.com/Alishair5-crypto/Slim-smart-WhatsApp-sender-/pull/13",
+    "replacementHead": "milestone/reconciliation-backup",
+    "replacementBase": "milestone/tenant-cutover-readiness",
+    "replacementState": "OPEN_DRAFT",
+    "replacementMergeable": true,
+    "replacementMerged": false
   },
   "mergeRecommendation": "DO_NOT_MERGE",
   "readyForProduction": false,
