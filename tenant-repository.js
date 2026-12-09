@@ -112,7 +112,11 @@ function createTenantRepository(pool) {
     confirmMessage(context, id, messageDate) {
       return run(context, async client => {
         const subscription = await client.query(
-          'SELECT plan, status, trial_started_at, expires_at FROM organization_subscriptions WHERE organization_id = $1 FOR UPDATE',
+          `SELECT s.plan, s.status, s.trial_started_at, s.expires_at,
+                  e.daily_message_limit, e.active AS entitlement_active
+             FROM organization_subscriptions s
+             LEFT JOIN organization_entitlements e ON e.organization_id=s.organization_id
+            WHERE s.organization_id=$1 FOR UPDATE OF s`,
           [context.organizationId]
         );
         const current = subscription.rows[0];
@@ -123,8 +127,10 @@ function createTenantRepository(pool) {
         const trialDaysLeft = Math.max(0, 3 - Math.floor((now - trialStart) / 86400000));
         const paidExpired = plan !== 'FREE' && current.expires_at && now > new Date(current.expires_at).getTime();
         const trialExpired = plan === 'FREE' && trialDaysLeft === 0;
-        if (current.status === 'expired' || paidExpired || trialExpired) return { error: 'subscription_expired' };
-        const dailyLimit = plan === 'BUSINESS' ? Infinity : plan === 'PRO' ? 800 : 50;
+        const inactive = !['active','trial'].includes(String(current.status || '').toLowerCase())
+          || current.entitlement_active !== true;
+        if (inactive || current.status === 'expired' || paidExpired || trialExpired) return { error: 'subscription_expired' };
+        const dailyLimit = current.daily_message_limit == null ? Infinity : Number(current.daily_message_limit);
         if (dailyLimit !== Infinity) {
           const usage = await client.query(
             "SELECT COUNT(*)::int AS count FROM messages WHERE organization_id = $1 AND message_date = $2 AND status = 'opened'",
@@ -169,7 +175,11 @@ function createTenantRepository(pool) {
     getSubscription(context) {
       return run(context, async client => {
         const { rows } = await client.query(
-          'SELECT plan, status, trial_started_at, activated_at, expires_at, updated_at FROM organization_subscriptions WHERE organization_id = $1 LIMIT 1',
+          `SELECT s.plan, s.status, s.trial_started_at, s.activated_at, s.expires_at, s.updated_at,
+                  e.daily_message_limit, e.max_active_users, e.features, e.active AS entitlement_active
+             FROM organization_subscriptions s
+             LEFT JOIN organization_entitlements e ON e.organization_id=s.organization_id
+            WHERE s.organization_id=$1 LIMIT 1`,
           [context.organizationId]
         );
         return rows[0] || null;
@@ -201,7 +211,11 @@ function createTenantRepository(pool) {
         const [totals, daily, subscription, templates] = await Promise.all([
           client.query("SELECT COUNT(*) FILTER (WHERE status = 'opened')::int AS total_sent, COUNT(*) FILTER (WHERE status = 'opened' AND message_date = $2)::int AS today_sent FROM messages WHERE organization_id = $1", [context.organizationId, today]),
           client.query("SELECT message_date::text AS date, COUNT(*)::int AS count FROM messages WHERE organization_id = $1 AND status = 'opened' AND message_date >= $2 GROUP BY message_date ORDER BY message_date", [context.organizationId, sevenDaysAgo]),
-          client.query("SELECT plan, status, trial_started_at, activated_at, expires_at FROM organization_subscriptions WHERE organization_id = $1 LIMIT 1", [context.organizationId]),
+          client.query(`SELECT s.plan, s.status, s.trial_started_at, s.activated_at, s.expires_at,
+                               e.daily_message_limit, e.max_active_users, e.features, e.active AS entitlement_active
+                          FROM organization_subscriptions s
+                          LEFT JOIN organization_entitlements e ON e.organization_id=s.organization_id
+                         WHERE s.organization_id=$1 LIMIT 1`, [context.organizationId]),
           client.query("SELECT COUNT(*)::int AS count FROM message_templates WHERE organization_id = $1", [context.organizationId])
         ]);
         return {
@@ -242,14 +256,24 @@ function createTenantRepository(pool) {
 
     createUser(context, user) {
       return run(context, async client => {
-        const plan = await client.query('SELECT plan FROM organization_subscriptions WHERE organization_id=$1 FOR UPDATE', [context.organizationId]);
-        if (String(plan.rows[0]?.plan || '').toUpperCase() !== 'BUSINESS') {
-          const error = new Error('Business plan is required to add team members.');
+        const plan = await client.query(
+          `SELECT s.plan, s.status, e.max_active_users, e.active AS entitlement_active
+             FROM organization_subscriptions s
+             LEFT JOIN organization_entitlements e ON e.organization_id=s.organization_id
+            WHERE s.organization_id=$1 FOR UPDATE OF s`,
+          [context.organizationId]
+        );
+        const current = plan.rows[0];
+        if (String(current?.plan || '').toUpperCase() !== 'BUSINESS'
+            || current?.entitlement_active !== true
+            || String(current?.status || '').toLowerCase() !== 'active') {
+          const error = new Error('An active Business plan is required to add team members.');
           error.code = 'PLAN_REQUIRES_BUSINESS'; throw error;
         }
+        const userLimit = Number(current.max_active_users || 0);
         const count = await client.query('SELECT COUNT(*)::int AS count FROM organization_memberships m JOIN app_users u ON u.id=m.user_id WHERE m.organization_id=$1 AND u.active=TRUE', [context.organizationId]);
-        if (Number(count.rows[0]?.count || 0) >= 3) {
-          const error = new Error('Business plan allows up to 3 active users.');
+        if (userLimit < 1 || Number(count.rows[0]?.count || 0) >= userLimit) {
+          const error = new Error('Business plan allows up to ' + userLimit + ' active users.');
           error.code = 'USER_LIMIT_REACHED'; throw error;
         }
         await client.query('INSERT INTO app_users (id,name,username,password_hash,active) VALUES ($1,$2,$3,$4,TRUE)', [user.id,user.name,user.username,user.passwordHash]);
