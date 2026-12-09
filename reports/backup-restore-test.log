@@ -47,3 +47,10 @@ ADDITIONAL STAGING RUNTIME VERIFICATION (2026-12-09)
 [PASS] Rechecked FORCE ROW LEVEL SECURITY and one isolation policy on all seven tenant-owned tables in the restored slimsmart database.
 [PASS] Staging environment variable names verified without decrypting secrets: DATABASE_URL, SESSION_SECRET and TENANT_AUTH_ENABLED=true are scoped to the separate slim-smart-staging project's production target only.
 [NOTE] Vercel's deployment target is production within the dedicated slim-smart-staging project; the main slim-smart-whats-app-sender project was not deployed or promoted.
+
+ADDITIONAL LIVE STAGING SECURITY VERIFICATION (2026-12-09)
+[PASS] Recomputed row counts and MD5 row-data digests for all 14 tables in slimsmart on source, exact backup and restored branches. All 14/14 match source-to-backup and source-to-restore.
+[PASS] Using the exact staging restricted role slimsmart_runtime (NOBYPASSRLS), Tenant A own scope returned contacts=1, templates=11, messages=1, payments=2; Tenant A context reading Tenant B returned 0 rows for all four.
+[PASS] Tenant B own scope returned contacts=1, templates=1, messages=1; Tenant B context reading Tenant A returned 0 rows for all four.
+[PASS] RLS and FORCE ROW LEVEL SECURITY remain true with one policy each on all seven tenant-owned tables.
+[PASS] Database-backed payment audit and self-approval prevention remain preserved in the restored branch regression evidence.
