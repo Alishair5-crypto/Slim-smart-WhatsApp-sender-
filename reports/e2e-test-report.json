@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T12:12:00Z",
+  "generatedAt": "2026-12-09T12:10:00Z",
   "status": "STAGING_PROVISIONING_DEPLOYED_AUTHENTICATED_BROWSER_E2E_PENDING",
   "deployment": {
     "project": "slim-smart-staging",
@@ -121,12 +121,15 @@
     "Replacement PR #13 is correctly sourced and remains DRAFT; do not merge until authenticated browser E2E and fresh rollback rehearsal pass."
   ],
   "rollbackRehearsal": {
-    "status": "PASS_PREVIOUS_REHEARSAL",
-    "rollbackFrom": "dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i",
-    "rollbackTo": "dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr",
+    "status": "PASS_CURRENT_STAGING_ROLLBACK_AND_ROLLFORWARD",
+    "rollbackFrom": "dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE",
+    "rollbackTo": "dpl_HvudCEzNo8myLyqm9DDTwBVZijbh",
+    "rollbackAlias": "slim-smart-staging.vercel.app",
     "rollbackHealth": "PASS_HTTP_200_DATABASE_CONNECTED",
-    "restoredData": "PASS_14_OF_14_TABLE_DIGESTS_UNCHANGED",
-    "note": "Rollback rehearsal predates the latest provisioning deployment; repeat against the current staging deployment before final production gate."
+    "rollForwardTo": "dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE",
+    "rollForwardHealth": "PASS_HTTP_200_DATABASE_CONNECTED",
+    "productionProjectTouched": false,
+    "note": "Rollback rehearsal performed only on the dedicated staging Vercel project. The staging alias was rolled back to the prior READY deployment and restored to the latest provisioning deployment."
   },
   "production": {
     "project": "slim-smart-whats-app-sender",
@@ -149,7 +152,8 @@
     "replacementBase": "milestone/tenant-cutover-readiness",
     "replacementState": "OPEN_DRAFT",
     "replacementMergeable": true,
-    "replacementMerged": false
+    "replacementMerged": false,
+    "replacementPrHeadSha": "a1f7a16f91aac4c584df7638d4400398b8d9bd0b"
   },
   "mergeRecommendation": "DO_NOT_MERGE",
   "readyForProduction": false,
