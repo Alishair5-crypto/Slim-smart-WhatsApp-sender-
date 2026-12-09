@@ -1,126 +1,151 @@
 {
-  "generatedAt": "2026-12-09T11:49:00Z",
-  "status": "BLOCKED_STAGING_PROVISIONING_AND_AUTHENTICATED_BROWSER_E2E",
+  "generatedAt": "2026-12-09T12:10:00Z",
+  "status": "STAGING_PROVISIONING_DEPLOYED_AUTHENTICATED_BROWSER_E2E_PENDING",
   "deployment": {
     "project": "slim-smart-staging",
+    "projectId": "prj_M1uZUnq72y0G7tFdDZoXNstqNrGn",
     "url": "https://slim-smart-staging.vercel.app",
-    "deploymentId": "dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i",
-    "commit": "eb266df449f4de045cbe7187cd35afe4fdf9b790",
+    "deploymentId": "dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE",
     "branch": "milestone/reconciliation-backup",
-    "currentBranchHead": "c7055a96514fb863fdc22e646dedf3e859d4e74e",
+    "commit": "ff9d79033db383ec25c225323d5ad7628a5d9dd9",
     "state": "READY",
+    "target": "production_on_dedicated_staging_project",
     "databaseHealth": "HTTP_200_CONNECTED",
     "tenantAuthEnabled": true,
-    "note": "The current staging deployment is behind the current Git branch head. Do not assume new code is live until a deployment of the current head is verified."
+    "nodeVersion": "24.x",
+    "bootstrapFlagConfigured": true,
+    "bootstrapTokenConfigured": true,
+    "note": "Vercel deployment-protection bypass and application provisioning token are separate controls. The provisioning token value is intentionally not stored in this report."
+  },
+  "provisioning": {
+    "stagingOnlyProvisioningFlow": "IMPLEMENTED_AND_DEPLOYED",
+    "bootstrapTenantDatabaseFunction": "PASS_EXISTS_SECURITY_DEFINER_OWNER_SLIMSMART_APP",
+    "bootstrapPlatformAdminDatabaseFunction": "PASS_EXISTS_SECURITY_DEFINER_OWNER_SLIMSMART_APP",
+    "tenantBootstrapEndpoint": "MOUNTED_STAGING_GUARDED_POST_NOT_HTTP_TESTED",
+    "platformAdminCreateEndpoint": "MOUNTED_STAGING_GUARDED_POST_NOT_HTTP_TESTED",
+    "entitlementTrigger": "PASS_INSERT_AND_UPDATE_EVENTS",
+    "entitlementTable": "PASS_RLS_AND_FORCE_RLS",
+    "entitlementBackfill": "PASS_EXISTING_SUBSCRIPTIONS_SYNCHRONIZED",
+    "paidPlanControl": "PASS_PRO_AND_BUSINESS_START_PENDING_PAYMENT_UNTIL_APPROVAL",
+    "passwordStorage": "PASS_SCRYPT_HASH_ONLY"
+  },
+  "disposableAccounts": {
+    "creationMethod": "CONTROLLED_DATABASE_BOOTSTRAP_FUNCTIONS_ONLY",
+    "tenantA": {
+      "organization": "TestOrgA",
+      "username": "test-owner-a",
+      "status": "CREATED",
+      "plan": "FREE",
+      "loginLookup": "PASS",
+      "passwordHashVerification": "PASS"
+    },
+    "tenantB": {
+      "organization": "TestOrgB",
+      "username": "test-owner-b",
+      "status": "CREATED",
+      "plan": "FREE",
+      "loginLookup": "PASS",
+      "passwordHashVerification": "PASS"
+    },
+    "platformAdmin": {
+      "organization": "Slim Smart Platform Operations",
+      "username": "admin-staging",
+      "status": "CREATED_ENABLED",
+      "loginLookup": "PASS",
+      "passwordHashVerification": "PASS",
+      "platformAdminAllowlist": "PASS"
+    },
+    "note": "Accounts were created by invoking bootstrap_tenant/bootstrap_platform_admin as the restricted runtime role. Authenticated HTTP login was not claimed; POST-capable browser execution remains pending."
   },
   "browserE2E": {
     "appShell": "PASS_HTTP_200",
-    "tenantAppJavaScript": "PASS_HTTP_200",
     "healthEndpoint": "PASS_HTTP_200_DATABASE_CONNECTED",
     "tenantSessionWithoutCookie": "PASS_EXPECTED_401",
-    "tenantApiAuthGuards": "PASS_EXPECTED_401",
-    "legacyApiRoutes": "PASS_EXPECTED_404_FOR_DASHBOARD_TEMPLATES_ANALYTICS_SUBSCRIPTION_SETTINGS",
-    "login": "NOT_RUN_REQUIRES_POST_CAPABLE_BROWSER_AND_DISPOSABLE_CREDENTIALS",
-    "dashboard": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
-    "send": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
-    "templates": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
-    "analytics": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
-    "subscription": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
-    "paymentSubmission": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
-    "paymentApproval": "NOT_RUN_AUTHENTICATED_PLATFORM_ADMIN_SESSION_REQUIRED",
-    "paymentApprovalAudit": "PASS_DATABASE_REGRESSION_ONLY",
-    "sessionExpiry": "PASS_UNIT_TEST_NOT_BROWSER_E2E"
-  },
-  "provisioning": {
-    "stagingOnlyProvisioningFlow": "NOT_IMPLEMENTED",
-    "bootstrapTenantDatabaseFunction": "NOT_FOUND",
-    "tenantBootstrapEndpoint": "NOT_FOUND",
-    "platformAdminCreateEndpoint": "NOT_FOUND",
-    "entitlementTrigger": "NOT_FOUND",
-    "existingCreateOrganizationAndOwner": "DIRECT_TABLE_INSERTS_REMAIN_AND_MUST_BE_REPLACED_BY_CONTROLLED_DATABASE_FUNCTION",
-    "stagingBootstrapTokenEnvironmentVariable": "NOT_CONFIGURED"
-  },
-  "disposableAccounts": {
-    "tenantA": { "username": "test-owner-a", "status": "NOT_CREATED" },
-    "tenantB": { "username": "test-owner-b", "status": "NOT_CREATED" },
-    "platformAdmin": { "username": "admin-staging", "status": "NOT_CREATED" },
-    "creationPolicy": "BOOTSTRAP_FLOW_ONLY"
-  },
-  "planTests": {
-    "free50MessagesPerDay": "PASS_UNIT_TEST_LIMIT_AND_TRIAL_EXPIRY",
-    "pro800MessagesPerDay": "PASS_UNIT_TEST",
-    "businessUnlimitedDailyQuota": "PASS_UNIT_TEST",
-    "businessThreeUserLimit": "CODE_REVIEWED_NOT_AUTHENTICATED_UI_TESTED"
+    "tenantDashboardWithoutCookie": "PASS_EXPECTED_401",
+    "tenantLogin": "NOT_RUN_POST_CAPABLE_BROWSER_REQUIRED",
+    "tenantADashboard": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantASend": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantATemplates": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantAAnalytics": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantASubscription": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantAPaymentSubmission": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantBDashboard": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "tenantBDataIsolationInUI": "NOT_RUN",
+    "platformAdminLogin": "NOT_RUN_AUTHENTICATED_SESSION_REQUIRED",
+    "paymentApprovalUI": "NOT_RUN",
+    "paymentRejectionUI": "NOT_RUN",
+    "sessionExpiryBrowser": "NOT_RUN",
+    "businessThreeUserLimitBrowser": "NOT_RUN"
   },
   "databaseSecurity": {
     "stagingDatabaseBranch": "slim-smart-rls-test-fullstate-restore-2026-12-08",
     "stagingDatabaseBranchId": "br-polished-voice-bi0zgjj7",
     "runtimeRole": "slimsmart_runtime",
-    "bypassRls": false,
-    "rlsEnabledAndForcedOnAllSevenTenantTables": "PASS_DIRECT_POSTGRESQL_INSPECTION_ON_STAGING_RESTORED_BRANCH",
-    "primaryRlsTestBranchForceRls": "FALSE_ON_SEPARATE_BRANCH_NOT_CONFIGURED_AS_STAGING_DATABASE",
-    "tenantAOwnScope": "PASS_CONTACTS_1_TEMPLATES_11_MESSAGES_1_PAYMENTS_2",
-    "tenantACrossReadTenantB": "PASS_ZERO_ROWS",
-    "tenantBOwnScope": "PASS_CONTACTS_1_TEMPLATES_1_MESSAGES_1",
-    "tenantBCrossReadTenantA": "PASS_ZERO_ROWS",
+    "runtimeBypassRls": false,
+    "tenantTablesChecked": 8,
+    "rlsEnabledAndForcedOnAllEightTenantTables": "PASS_DIRECT_POSTGRESQL_INSPECTION",
+    "tenantAOwnEntitlementRows": 1,
+    "tenantACrossTenantEntitlementRows": 0,
+    "tenantBOwnEntitlementRows": 1,
+    "tenantBCrossTenantEntitlementRows": 0,
+    "previousCrossTenantContactTest": "PASS_OWN_SCOPE_VISIBLE_CROSS_TENANT_ZERO",
+    "bootstrapFunctionExecutePrivilege": "PASS_RUNTIME_ROLE",
     "backupRestore": "PASS_14_OF_14_TABLE_FINGERPRINTS_MATCH_SOURCE_BACKUP_RESTORE",
-    "paymentApprovalAuditAndSelfApprovalBlock": "PASS_RESTORED_BRANCH_REGRESSION",
-    "bootstrapFunction": "NOT_FOUND",
-    "entitlementTrigger": "NOT_FOUND"
+    "paymentApprovalAuditAndSelfApprovalBlock": "PASS_PREVIOUS_RESTORED_BRANCH_REGRESSION"
+  },
+  "planTests": {
+    "free50MessagesPerDay": "PASS_UNIT_TEST",
+    "pro800MessagesPerDay": "PASS_UNIT_TEST",
+    "businessUnlimitedDailyQuota": "PASS_UNIT_TEST",
+    "businessThreeUserLimit": "PASS_UNIT_TEST_ACTIVE_ENTITLEMENT_REJECTS_FOURTH_USER"
   },
   "testSuites": {
     "npmTest": {
       "status": "PASS",
-      "passed": 29,
+      "passed": 38,
       "failed": 0,
       "skipped": 1,
-      "runId": 48288639680,
-      "reason": "GitHub Actions completed npm test successfully. The opt-in disposable-database integration test was skipped; equivalent PostgreSQL checks were executed separately on the isolated Neon branches."
+      "runId": 48298135881
     },
     "npmRunBuild": {
       "status": "PASS",
-      "syntaxCheckedJavaScriptFiles": 25,
-      "runId": 48288639680
-    }
+      "syntaxCheckedJavaScriptFiles": 27,
+      "runId": 48298135881
+    },
+    "note": "One opt-in PostgreSQL integration harness test remains skipped because no destructive disposable-database test credentials are configured. Live PostgreSQL RLS and provisioning checks were performed separately on the isolated staging branch."
   },
   "blockers": [
-    "Staging-only bootstrap function and protected endpoints are not implemented.",
-    "No entitlement table or entitlement trigger exists.",
-    "Disposable tenant and platform-admin accounts have not been created.",
-    "Authenticated browser E2E is blocked because the available Vercel URL fetch is GET-only and no POST-capable Playwright/browser execution path is available in this session.",
-    "The current staging deployment is on commit eb266df449f4de045cbe7187cd35afe4fdf9b790, while the current branch head is c7055a96514fb863fdc22e646dedf3e859d4e74e.",
-    "PR #12 still points to milestone/dashboard-payment instead of milestone/reconciliation-backup."
+    "Authenticated browser E2E is not complete: this session has no POST-capable Playwright/browser execution path. Vercel GET smoke checks do not prove authenticated workflows.",
+    "Tenant and platform-admin HTTP login, dashboard, send, templates, analytics, subscription, payment submission, and payment approval UI remain untested.",
+    "PR #12 still points to milestone/dashboard-payment instead of milestone/reconciliation-backup; a replacement draft PR is required.",
+    "Disposable accounts must remain isolated to staging and be disabled/cleaned up after E2E."
   ],
   "rollbackRehearsal": {
-    "status": "PASS",
+    "status": "PASS_PREVIOUS_REHEARSAL",
     "rollbackFrom": "dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i",
     "rollbackTo": "dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr",
     "rollbackHealth": "PASS_HTTP_200_DATABASE_CONNECTED",
     "restoredData": "PASS_14_OF_14_TABLE_DIGESTS_UNCHANGED",
-    "tenantIsolationAfterRollback": "PASS_OWN_SCOPE_VISIBLE_CROSS_TENANT_ZERO",
-    "rollForwardTo": "dpl_9vjmSeBCzhiqEbqTachGX8MQjn1i",
-    "rollForwardHealth": "PASS_HTTP_200_DATABASE_CONNECTED"
+    "note": "Rollback rehearsal predates the latest provisioning deployment; repeat against the current staging deployment before final production gate."
   },
-  "tenantADataVisibleToTenantB": false,
-  "productionProject": "slim-smart-whats-app-sender",
-  "productionLiveAliasPromoted": false,
-  "productionTargetDeploymentCreated": false,
-  "productionChanges": "NONE",
+  "production": {
+    "project": "slim-smart-whats-app-sender",
+    "projectId": "prj_hEaC9LVANYu9wvd3wYdN2ufbibr4",
+    "mainCommit": "c18c68c2741950dc79b1da598a8529e2a4920d86",
+    "productionDeploymentPromoted": false,
+    "productionDatabaseChanged": false,
+    "productionFeatureFlagsChanged": false,
+    "productionChanges": "NONE"
+  },
   "pr12": {
-    "state": "open",
+    "state": "OPEN",
     "merged": false,
     "head": "milestone/dashboard-payment",
     "requiredHead": "milestone/reconciliation-backup",
-    "branchMismatch": true
+    "branchMismatch": true,
+    "replacementPr": "PENDING"
   },
   "mergeRecommendation": "DO_NOT_MERGE",
   "readyForProduction": false,
-  "vercelProtection": {
-    "status": "BYPASS_TOKEN_GENERATED",
-    "scope": "slim-smart-staging-only",
-    "productionProtectionChanged": false,
-    "stagingHealthWithBypass": "PASS_HTTP_200_DATABASE_CONNECTED",
-    "publicUnauthenticatedAccess": "NOT_DISABLED",
-    "note": "The Vercel bypass token bypasses deployment protection only; it is not application authentication or a substitute for the provisioning endpoint's staging-only authorization."
-  }
+  "tenantADataVisibleToTenantB": false
 }
