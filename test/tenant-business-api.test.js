@@ -26,6 +26,22 @@ test('dashboard subscription access enforces the three-day free trial', () => {
   assert.equal(expired.error, 'subscription_expired');
 });
 
+
+test('subscription access denies paid plans awaiting approval and inactive entitlements', () => {
+  const now = Date.parse('2026-12-08T00:00:00Z');
+  const pending = subscriptionAccess({ plan: 'BUSINESS', status: 'pending_payment', entitlement_active: false }, now);
+  assert.equal(pending.allowed, false);
+  const inactive = subscriptionAccess({ plan: 'BUSINESS', status: 'active', entitlement_active: false }, now);
+  assert.equal(inactive.allowed, false);
+  const active = subscriptionAccess({
+    plan: 'BUSINESS', status: 'active', entitlement_active: true,
+    daily_message_limit: null, max_active_users: 3
+  }, now);
+  assert.equal(active.allowed, true);
+  assert.equal(active.limit, Infinity);
+  assert.equal(active.maxUsers, 3);
+});
+
 test('paid plans expire at their stored expiry and Business has no daily quota', () => {
   const now = Date.parse('2026-12-08T00:00:00Z');
   const pro = subscriptionAccess({ plan: 'PRO', status: 'active', expires_at: new Date(now + 86400000).toISOString() }, now);
