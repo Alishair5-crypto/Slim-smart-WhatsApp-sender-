@@ -42,7 +42,7 @@ jobs:
           test -n "$OWNER_A_PASSWORD" || (echo "::error::Missing E2E_OWNER_A_PASSWORD secret"; exit 1)
           test -n "$OWNER_B_PASSWORD" || (echo "::error::Missing E2E_OWNER_B_PASSWORD secret"; exit 1)
           test -n "$ADMIN_PASSWORD" || (echo "::error::Missing E2E_ADMIN_PASSWORD secret"; exit 1)
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run build
       - name: Install Playwright Chromium
