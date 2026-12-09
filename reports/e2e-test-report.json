@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T12:15:00Z",
+  "generatedAt": "2026-12-09T12:16:00Z",
   "status": "STAGING_PROVISIONING_DEPLOYED_AUTHENTICATED_BROWSER_E2E_PENDING",
   "deployment": {
     "project": "slim-smart-staging",
@@ -152,7 +152,12 @@
     "productionDeploymentPromoted": false,
     "productionDatabaseChanged": false,
     "productionFeatureFlagsChanged": false,
-    "productionChanges": "NONE"
+    "productionChanges": "NONE",
+    "stagingBootstrapFlagPresent": false,
+    "stagingBootstrapTokenPresent": false,
+    "tenantAuthEnabledFlagPresent": false,
+    "latestDeploymentCommit": "c18c68c2741950dc79b1da598a8529e2a4920d86",
+    "verification": "VERCEL_ENV_AND_DEPLOYMENT_AUDIT"
   },
   "pr12": {
     "state": "CLOSED_SUPERSEDED",
@@ -167,7 +172,7 @@
     "replacementState": "OPEN_DRAFT",
     "replacementMergeable": true,
     "replacementMerged": false,
-    "replacementPrHeadSha": "aa5fd1d9a180c4879bd94a8d64ff6b676793de16"
+    "replacementPrHeadSha": "87deabed976c6027854d5beb0831b18bf3402446"
   },
   "mergeRecommendation": "DO_NOT_MERGE",
   "readyForProduction": false,
