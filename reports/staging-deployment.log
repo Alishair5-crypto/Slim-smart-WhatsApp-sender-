@@ -2,19 +2,21 @@ SLIM SMART WHATSAPP SENDER — DEDICATED STAGING DEPLOYMENT
 Updated: 2026-12-09
 Vercel project: slim-smart-staging (prj_M1uZUnq72y0G7tFdDZoXNstqNrGn)
 GitHub branch: milestone/reconciliation-backup
-Commit: 891c8ba46f3698ddecca87df838011a7dab09c45
-Deployment ID: dpl_982hZA137mSvMubuqQBARRvx3Kjf
+Commit: 721f946bf0d2999fd326de904fbcfbad95131ad8
+Deployment ID: dpl_6DoEs9Z7UhKwx4qN1x2NiPwwUsfr
 Staging URL: https://slim-smart-staging.vercel.app
 
 [PASS] Dedicated staging Vercel project is separate from the main production project.
-[PASS] Staging-only TENANT_AUTH_ENABLED=true and restricted runtime DATABASE_URL were configured previously for the isolated restore branch.
-[PASS] Deployment built from the exact milestone branch and commit.
-[PASS] Vercel deployment state: READY.
-[PASS] Staging alias slim-smart-staging.vercel.app attached successfully.
-[PASS] npm install completed; dependency audit reported 0 vulnerabilities.
-[PASS] GitHub Actions Node tests completed successfully (npm test).
-[NOTE] Vercel reports target=production within the separate slim-smart-staging project. No deployment or promotion was made to the main production project.
-[NOT RUN] Browser E2E is pending authenticated access through the project's Vercel SSO / Deployment Protection. No bypass settings were disabled.
-[NOT RUN] Runtime log query returned no error/fatal records, but no authenticated browser/API requests have been executed against this deployment.
-[NOT RUN] Rollback rehearsal remains pending until the staging smoke test is completed and a previous staging deployment exists.
-[SAFETY] PR #12 remains unmerged. Main production project and aliases remain untouched.
+[PASS] TENANT_AUTH_ENABLED=true and SESSION_SECRET are scoped to the dedicated staging project's production target.
+[PASS] DATABASE_URL reset to the restricted slimsmart_runtime NOBYPASSRLS connection for the isolated restored Neon branch; secret value not written to this report.
+[PASS] Vercel build completed; npm run build validated 25 JavaScript files and required tenant-cutover guards.
+[PASS] Deployment state READY and staging alias slim-smart-staging.vercel.app attached.
+[PASS] Live GET /api/health returned HTTP 200 with database=connected.
+[PASS] Live GET / returned HTTP 200 and served tenant-app.html.
+[PASS] Live GET /tenant-app.js returned HTTP 200.
+[PASS] Tenant API endpoints reject unauthenticated requests with HTTP 401.
+[PASS] Legacy shared-JSONB API endpoints /api/dashboard, /api/templates, /api/analytics, /api/subscription and /api/settings return HTTP 404 while tenant auth is enabled.
+[NOT RUN] Authenticated browser login and full UI journey require a POST-capable browser session and test credentials; Vercel protection remains enabled.
+[NOT RUN] Rollback rehearsal: the only prior staging deployment is known to contain the tenant-mode startup initialization-order defect fixed in the current branch. It is not a safe rollback candidate.
+[SAFETY] Main production live alias was not promoted or changed. Vercel automatically generated branch preview deployments in the main project (target=null); these are not production deployments.
+[SAFETY] PR #12 remains open and unmerged.
