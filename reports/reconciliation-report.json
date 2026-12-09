@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-08T05:25:00Z",
-  "status": "RECONCILIATION_COMPLETE_WITH_UNRESOLVED_DIFFERENCES",
+  "generatedAt": "2026-12-09T00:00:00+05:00",
+  "status": "CLASSIFIED_WITH_NON_PARITY_FIXTURES_AND_SUBSCRIPTION_STATE_DIFFERENCE",
   "source": {
     "branch": "slim-smart-rls-test-fullstate-restore-2026-12-08",
     "legacy": "app_state.payload JSONB (id=1)",
@@ -80,15 +80,151 @@
     }
   },
   "mismatchDisposition": [
-    "No test fixture was deleted to force a superficial match; extra target records are retained because they support the two-tenant isolation and payment-security evidence.",
-    "The subscription plan/status difference reflects the approved BUSINESS payment test. The legacy JSONB snapshot still records the earlier FREE trial state.",
-    "No CreatedAt or UpdatedAt values were fabricated. These fields are genuinely absent from the legacy user/template/subscription objects."
+    "M-01 Test Fixture: Legacy contacts array is empty; the target contact was created as a tenant-isolation verification fixture. It is not a migrated legacy contact.",
+    "M-02 Test Fixture: Legacy template set has 10 records; target has one additional rls-a-template record created for RLS verification.",
+    "M-03 Test Fixture: Legacy messages array is empty; target message is a prepared-message verification fixture.",
+    "M-04 Test Fixture: Legacy payments array is empty; one target submission supports payment approval/audit verification.",
+    "M-05 Test Fixture: Legacy payments array is empty; the second target submission supports self-approval rejection verification.",
+    "M-06 Subscription-State: Legacy snapshot records FREE while normalized target records BUSINESS following an approved Rs. 10,000 Business payment test.",
+    "M-07 Subscription-State: Legacy snapshot records trial while normalized target records active following approved Business payment test."
   ],
   "integrityVerified": false,
   "remediationRequired": [
-    "Decide whether the post-migration payment-approved relational subscription is authoritative and update/freeze the legacy snapshot accordingly, or restore the target subscription to the legacy FREE trial state. Do not overwrite without product-owner decision.",
-    "Treat test-only contact/template/message/payment records as explicit test fixtures, not production migration records; exclude them from migration parity scope or remove them only after retaining test evidence.",
-    "Preserve null/unavailable legacy timestamps as unavailable rather than manufacturing historical timestamps."
+    "Do not force the post-payment BUSINESS/active normalized subscription back to the older FREE/trial legacy snapshot. Preserve the approved payment audit and document temporal ordering.",
+    "Keep the five target-only test fixtures; exclude them from legacy migration parity counts, not from security test evidence.",
+    "Keep unavailable legacy CreatedAt/UpdatedAt fields null/unavailable. Never infer historical timestamps."
   ],
-  "readOnly": true
+  "readOnly": true,
+  "classificationSummary": {
+    "mismatched": 7,
+    "categories": {
+      "Test Fixture": 5,
+      "Subscription-State": 2,
+      "Real Difference": 0
+    },
+    "missing": 23,
+    "missingCategories": {
+      "Test Fixture": 0,
+      "Subscription-State": 0,
+      "Real Difference": 23
+    },
+    "matched": 38,
+    "total": 68,
+    "integrityVerified": false,
+    "migrationCutoverApproved": false
+  },
+  "mismatchClassification": [
+    {
+      "id": "M-01",
+      "entity": "contacts",
+      "field": "target-only contact record",
+      "count": 1,
+      "category": "Test Fixture",
+      "reason": "Legacy contacts array is empty; the target contact was created as a tenant-isolation verification fixture. It is not a migrated legacy contact.",
+      "disposition": "Retain as test evidence; exclude from legacy parity population."
+    },
+    {
+      "id": "M-02",
+      "entity": "templates",
+      "field": "target-only template record",
+      "count": 1,
+      "category": "Test Fixture",
+      "reason": "Legacy template set has 10 records; target has one additional rls-a-template record created for RLS verification.",
+      "disposition": "Retain as test evidence; exclude from legacy parity population."
+    },
+    {
+      "id": "M-03",
+      "entity": "messages",
+      "field": "target-only prepared message",
+      "count": 1,
+      "category": "Test Fixture",
+      "reason": "Legacy messages array is empty; target message is a prepared-message verification fixture.",
+      "disposition": "Retain as test evidence; exclude from legacy parity population."
+    },
+    {
+      "id": "M-04",
+      "entity": "payments",
+      "field": "target-only payment submission",
+      "count": 1,
+      "category": "Test Fixture",
+      "reason": "Legacy payments array is empty; one target submission supports payment approval/audit verification.",
+      "disposition": "Retain as test evidence; exclude from legacy parity population."
+    },
+    {
+      "id": "M-05",
+      "entity": "payments",
+      "field": "target-only payment submission",
+      "count": 1,
+      "category": "Test Fixture",
+      "reason": "Legacy payments array is empty; the second target submission supports self-approval rejection verification.",
+      "disposition": "Retain as test evidence; exclude from legacy parity population."
+    },
+    {
+      "id": "M-06",
+      "entity": "subscription",
+      "field": "plan",
+      "count": 1,
+      "category": "Subscription-State",
+      "reason": "Legacy snapshot records FREE while normalized target records BUSINESS following an approved Rs. 10,000 Business payment test.",
+      "disposition": "Preserve both snapshots and payment audit. Treat normalized state as post-payment state; do not overwrite legacy historical snapshot."
+    },
+    {
+      "id": "M-07",
+      "entity": "subscription",
+      "field": "status",
+      "count": 1,
+      "category": "Subscription-State",
+      "reason": "Legacy snapshot records trial while normalized target records active following approved Business payment test.",
+      "disposition": "Preserve both snapshots and payment audit. Treat normalized state as post-payment state; do not overwrite legacy historical snapshot."
+    }
+  ],
+  "missingClassification": [
+    {
+      "entity": "users",
+      "field": "CreatedAt",
+      "count": 1,
+      "category": "Real Difference",
+      "reason": "The legacy owner object has no createdAt field. A normalized timestamp exists, but its historical value cannot be inferred from the legacy source.",
+      "disposition": "Do not fabricate or backfill historical timestamp."
+    },
+    {
+      "entity": "users",
+      "field": "UpdatedAt",
+      "count": 1,
+      "category": "Real Difference",
+      "reason": "The legacy owner object has no updatedAt field. A normalized timestamp exists, but its historical value cannot be inferred from the legacy source.",
+      "disposition": "Do not fabricate or backfill historical timestamp."
+    },
+    {
+      "entity": "templates",
+      "field": "CreatedAt",
+      "count": 10,
+      "category": "Real Difference",
+      "reason": "Each of the 10 legacy templates lacks createdAt; target timestamps do not establish historical source values.",
+      "disposition": "Keep source absence explicit; do not fabricate timestamps."
+    },
+    {
+      "entity": "templates",
+      "field": "UpdatedAt",
+      "count": 10,
+      "category": "Real Difference",
+      "reason": "Each of the 10 legacy templates lacks updatedAt; target timestamps do not establish historical source values.",
+      "disposition": "Keep source absence explicit; do not fabricate timestamps."
+    },
+    {
+      "entity": "subscription",
+      "field": "UpdatedAt",
+      "count": 1,
+      "category": "Real Difference",
+      "reason": "Legacy subscription object has no updatedAt field.",
+      "disposition": "Keep source absence explicit; do not fabricate timestamp."
+    }
+  ],
+  "reconciliationDecision": {
+    "testFixtures": "5 of 7 mismatches classified as test fixtures; retained unchanged.",
+    "subscriptionState": "2 of 7 mismatches classified as post-payment subscription state differences; both states and payment audit preserved.",
+    "realDifferences": "All 23 missing timestamp comparisons classified as genuine legacy-source omissions. No historical values fabricated.",
+    "action": "No data was overwritten, dropped, or truncated. No test evidence was deleted.",
+    "result": "All 7 mismatches and 23 missing comparisons are explained, but strict field parity remains unverified. Reconciliation is classified, not declared 100% matched."
+  }
 }
