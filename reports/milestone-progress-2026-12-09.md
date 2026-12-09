@@ -7,32 +7,33 @@
 
 ## Overall progress
 
-**81% implementation/release-preparation progress. Not production-ready.**
+**83% implementation/release-preparation progress. Not production-ready.**
 
 | Milestone | Completion | Evidence / remaining gate |
 |---|---:|---|
 | Reconciliation | 100% | Existing reconciliation report and field-level verification committed. |
 | Tenant cutover | 100% | Tenant auth, tenant-scoped APIs and feature-flag isolation implemented on the milestone branch. |
-| Database security | 100% | Eight tenant-owned tables have RLS + FORCE RLS; runtime role has BYPASSRLS=false; cross-tenant entitlement reads return zero rows. |
+| Database security | 100% | Eight tenant-owned tables have RLS + FORCE RLS; runtime role has BYPASSRLS=false; cross-tenant entitlement reads return zero rows; runtime direct identity/membership/entitlement DML is revoked. |
 | Rollback | 100% | Current staging deployment rolled back to the previous READY deployment, health remained HTTP 200, then rolled forward to the latest provisioning deployment; health remained HTTP 200. Production project was not touched. |
-| Provisioning flow | 85% | SQL bootstrap functions, subscription entitlement trigger, staging-only endpoints and staging deployment implemented. Disposable accounts created through the controlled database functions. POST endpoint and authenticated HTTP login still need browser verification. |
+| Provisioning flow | 90% | SQL bootstrap functions, entitlement trigger, staging-only endpoints and controlled team-user add/remove functions are implemented and deployed. Disposable accounts were created through controlled bootstrap functions. POST endpoint and authenticated HTTP login still need browser verification. |
 | Authenticated browser E2E | 15% | App shell and health are HTTP 200; unauthenticated tenant routes correctly return 401. Authenticated workflows not run. |
 | PR #12 / replacement PR | 100% | Original PR #12 was closed as superseded. Replacement PR #13 is OPEN, DRAFT, mergeable and correctly sourced from `milestone/reconciliation-backup` to `milestone/tenant-cutover-readiness`. It remains unmerged. |
-| Production gate | 50% | Latest CI tests/build pass, current staging rollback/roll-forward passes, and production remains untouched. Authenticated E2E and final review checks remain outstanding. |
+| Production gate | 55% | Latest CI tests/build pass (40/0/1), rollback/roll-forward against the current staging release passes, and production remains untouched. Authenticated E2E remains outstanding. |
 
 The overall percentage is the arithmetic average of the eight milestone scores, rounded to the nearest whole percent. It is not a claim that the application is production-ready.
 
 ## What is complete
 
 ### Database and provisioning
-- Added `migrations/007_tenant_provisioning_entitlements.sql`.
+- Added `migrations/007_tenant_provisioning_entitlements.sql` and `migrations/008_controlled_tenant_user_mutations.sql`.
 - Implemented `public.bootstrap_tenant(org_name, owner_username, owner_password_hash, plan_name)` as a SECURITY DEFINER function owned by `slimsmart_app`.
 - Implemented `public.bootstrap_platform_admin(admin_username, admin_password_hash)`.
 - Tenant creation is performed inside the database bootstrap function, not by application-side table INSERTs.
 - Added `organization_entitlements` and the subscription-to-entitlement trigger.
 - Backfilled existing staging subscriptions through the trigger.
 - FREE plan creates a trial entitlement; PRO/BUSINESS bootstrap remains `pending_payment` until payment approval.
-- Runtime role `slimsmart_runtime` can execute the bootstrap functions but has no BYPASSRLS privilege.
+- Runtime role `slimsmart_runtime` can execute the bootstrap and controlled team-user functions but has no BYPASSRLS privilege.
+- Revoked direct runtime INSERT/UPDATE/DELETE privileges on `app_users`, `organization_memberships` and `organization_entitlements`; settings remain UPDATE-only for the runtime role.
 - All seven existing tenant tables and the new entitlement table have RLS enabled and FORCE RLS enabled.
 
 ### Disposable staging accounts
@@ -45,9 +46,9 @@ Login lookup returns the correct membership for all three accounts; stored scryp
 
 ### Staging deployment
 - Dedicated Vercel Hobby project: `slim-smart-staging`.
-- Latest deployment: `dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE`.
+- Latest deployment: `dpl_GQG6Nydky9izaqWji9qGvWXjjCX7`.
 - Deployed branch: `milestone/reconciliation-backup`.
-- Deployed commit: `ff9d79033db383ec25c225323d5ad7628a5d9dd9`.
+- Deployed commit: `ff9a7097360244be7216f8ca058b0119966d12e9`.
 - Deployment state: READY.
 - `/api/health`: HTTP 200, Neon connected.
 - App shell: HTTP 200.
@@ -55,8 +56,8 @@ Login lookup returns the correct membership for all three accounts; stored scryp
 - Staging-only bootstrap flag, project identity and application token are configured only on the dedicated staging project. Secret values are not committed to Git.
 
 ### Automated tests
-GitHub Actions run `48298135881`:
-- `npm test`: 38 passed, 0 failed, 1 skipped.
+GitHub Actions run `48299275830`:
+- `npm test`: 40 passed, 0 failed, 1 skipped.
 - `npm run build`: PASS; 27 JavaScript files syntax-checked.
 - Added tests for controlled provisioning, staging token guard, entitlement enforcement and Business three-active-user limit.
 
