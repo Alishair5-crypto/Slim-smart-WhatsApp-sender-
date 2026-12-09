@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-09T12:10:00Z",
+  "generatedAt": "2026-12-09T12:14:30Z",
   "status": "STAGING_PROVISIONING_DEPLOYED_AUTHENTICATED_BROWSER_E2E_PENDING",
   "deployment": {
     "project": "slim-smart-staging",
     "projectId": "prj_M1uZUnq72y0G7tFdDZoXNstqNrGn",
     "url": "https://slim-smart-staging.vercel.app",
-    "deploymentId": "dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE",
+    "deploymentId": "dpl_GQG6Nydky9izaqWji9qGvWXjjCX7",
     "branch": "milestone/reconciliation-backup",
-    "commit": "ff9d79033db383ec25c225323d5ad7628a5d9dd9",
+    "commit": "ff9a7097360244be7216f8ca058b0119966d12e9",
     "state": "READY",
     "target": "production_on_dedicated_staging_project",
     "databaseHealth": "HTTP_200_CONNECTED",
@@ -27,7 +27,20 @@
     "entitlementTable": "PASS_RLS_AND_FORCE_RLS",
     "entitlementBackfill": "PASS_EXISTING_SUBSCRIPTIONS_SYNCHRONIZED",
     "paidPlanControl": "PASS_PRO_AND_BUSINESS_START_PENDING_PAYMENT_UNTIL_APPROVAL",
-    "passwordStorage": "PASS_SCRYPT_HASH_ONLY"
+    "passwordStorage": "PASS_SCRYPT_HASH_ONLY",
+    "teamUserAddFunction": "PASS_SECURITY_DEFINER_RUNTIME_EXECUTE",
+    "teamUserRemoveFunction": "PASS_SECURITY_DEFINER_RUNTIME_EXECUTE",
+    "directRuntimeWrites": {
+      "appUsersInsert": false,
+      "organizationMembershipsInsertUpdateDelete": false,
+      "organizationSettingsInsertDelete": false,
+      "organizationSettingsUpdate": true,
+      "organizationEntitlementsInsertUpdateDelete": false,
+      "organizationSubscriptionsInsertUpdateDelete": false,
+      "organizationsInsertUpdateDelete": false,
+      "platformAdminsInsertUpdateDelete": false
+    },
+    "note": "Tenant identity and membership changes use SECURITY DEFINER functions; runtime role no longer has direct INSERT/UPDATE/DELETE privileges on app_users, organization_memberships or organization_entitlements. Settings remain updateable but cannot be inserted or deleted by runtime."
   },
   "disposableAccounts": {
     "creationMethod": "CONTROLLED_DATABASE_BOOTSTRAP_FUNCTIONS_ONLY",
@@ -91,7 +104,9 @@
     "previousCrossTenantContactTest": "PASS_OWN_SCOPE_VISIBLE_CROSS_TENANT_ZERO",
     "bootstrapFunctionExecutePrivilege": "PASS_RUNTIME_ROLE",
     "backupRestore": "PASS_14_OF_14_TABLE_FINGERPRINTS_MATCH_SOURCE_BACKUP_RESTORE",
-    "paymentApprovalAuditAndSelfApprovalBlock": "PASS_PREVIOUS_RESTORED_BRANCH_REGRESSION"
+    "paymentApprovalAuditAndSelfApprovalBlock": "PASS_PREVIOUS_RESTORED_BRANCH_REGRESSION",
+    "runtimeDirectDmlBypass": "PASS_NO_DIRECT_TENANT_IDENTITY_MEMBERSHIP_ENTITLEMENT_WRITES",
+    "teamUserMutationFunctions": "PASS_EXIST_SECURITY_DEFINER_OWNER_SLIMSMART_APP_RUNTIME_EXECUTE"
   },
   "planTests": {
     "free50MessagesPerDay": "PASS_UNIT_TEST",
@@ -102,15 +117,15 @@
   "testSuites": {
     "npmTest": {
       "status": "PASS",
-      "passed": 38,
+      "passed": 40,
       "failed": 0,
       "skipped": 1,
-      "runId": 48298135881
+      "runId": 48299275830
     },
     "npmRunBuild": {
       "status": "PASS",
       "syntaxCheckedJavaScriptFiles": 27,
-      "runId": 48298135881
+      "runId": 48299275830
     },
     "note": "One opt-in PostgreSQL integration harness test remains skipped because no destructive disposable-database test credentials are configured. Live PostgreSQL RLS and provisioning checks were performed separately on the isolated staging branch."
   },
@@ -121,15 +136,14 @@
     "Replacement PR #13 is correctly sourced and remains DRAFT; do not merge until authenticated browser E2E and fresh rollback rehearsal pass."
   ],
   "rollbackRehearsal": {
-    "status": "PASS_CURRENT_STAGING_ROLLBACK_AND_ROLLFORWARD",
-    "rollbackFrom": "dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE",
-    "rollbackTo": "dpl_HvudCEzNo8myLyqm9DDTwBVZijbh",
+    "status": "PASS_CURRENT_STAGING_ROLLBACK_AND_ROLLFORWARD_AFTER_CONTROLLED_USER_MUTATION_RELEASE",
+    "rollbackFrom": "dpl_GQG6Nydky9izaqWji9qGvWXjjCX7",
+    "rollbackTo": "dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE",
     "rollbackAlias": "slim-smart-staging.vercel.app",
     "rollbackHealth": "PASS_HTTP_200_DATABASE_CONNECTED",
-    "rollForwardTo": "dpl_AvGz9aGMvmf9NDX1vBpVKQKxGFjE",
+    "rollForwardTo": "dpl_GQG6Nydky9izaqWji9qGvWXjjCX7",
     "rollForwardHealth": "PASS_HTTP_200_DATABASE_CONNECTED",
-    "productionProjectTouched": false,
-    "note": "Rollback rehearsal performed only on the dedicated staging Vercel project. The staging alias was rolled back to the prior READY deployment and restored to the latest provisioning deployment."
+    "productionProjectTouched": false
   },
   "production": {
     "project": "slim-smart-whats-app-sender",
@@ -153,7 +167,7 @@
     "replacementState": "OPEN_DRAFT",
     "replacementMergeable": true,
     "replacementMerged": false,
-    "replacementPrHeadSha": "a1f7a16f91aac4c584df7638d4400398b8d9bd0b"
+    "replacementPrHeadSha": "ff9a7097360244be7216f8ca058b0119966d12e9"
   },
   "mergeRecommendation": "DO_NOT_MERGE",
   "readyForProduction": false,
